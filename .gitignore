@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# data caches and training artifacts
+data/*
+!data/.gitkeep
+# built-city snapshot so the demo works offline
+!data/copenhagen_*_city.pkl
+cache/
+checkpoints/
+runs/
+wandb/
+*.pt
+*.pth
