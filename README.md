@@ -84,6 +84,7 @@ from cogmap.agents.her import future_goals        # 'future' strategy: landmarks
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; use bin/activate elsewhere
 pip install -e .[dev]
+pip3 install torch torchvision    # Windows; check https://pytorch.org/get-started/locally/
 python scripts/fetch_extract.py   # one-off, ~50 MB
 python scripts/demo_env.py        # builds Copenhagen (cached in data/), writes figures/
 python scripts/make_gifs.py       # animated episodes
