@@ -1,0 +1,206 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=black]{hyperref}
+
+\setlist[itemize]{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.4em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\newcommand{\todo}{\textbf{[todo]}}
+\newcommand{\done}{\textbf{[done]}}
+\newcommand{\wip}{\textbf{[in progress]}}
+\newcommand{\why}[1]{\emph{Why:} #1}
+\newcommand{\open}{\textbf{[open decision]}}
+
+\title{Can an RL Agent Form a Human-Like Cognitive Map?\\\large Project outline}
+\author{Jakub Kos \and Iv\'an S\'anchez Gala}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\noindent Structure follows the course report layout (6--8 pages, double column, at least 10 references).
+Status tags: \done\ finished, \wip\ partly there, \todo\ not started, \open\ not decided yet.
+Every design decision is followed by its reason (\emph{Why}). Page estimates in brackets.
+
+\section{Introduction and problem statement \normalfont[$\sim$1 page]}
+\begin{itemize}
+  \item Humans build a mental map of a city from what they see while moving: heading, street layout, landmarks.
+        They do not read coordinates.
+  \item Main question: if an RL agent is trained to navigate a real city under the same restriction,
+        does it form an internal map, and can we find it in its memory?
+  \item Why it matters: tests whether map-like representations emerge from a navigation objective alone,
+        and connects RL to cognitive science and to robot localisation.
+  \item Research questions:
+  \begin{itemize}
+    \item RQ1: can the agent's position be decoded from its memory although it never observes it?
+    \item RQ2: does it take new detours when familiar roads are closed (map versus memorised routes)?
+          Only if time allows.
+    \item RQ3: which cues does the map rely on: landmarks, self-motion or street layout?
+    \item RQ4: does the map show human-like distortions, e.g.\ higher accuracy near landmarks?
+    \item RQ5: does the agent get lost, and does it recover by finding a known landmark?
+  \end{itemize}
+  \item Contributions:
+  \begin{itemize}
+    \item an OpenStreetMap navigation environment without access to position;
+    \item recurrent agents (DRQN, recurrent SARSA) with curriculum, HER and novelty reward;
+    \item a controlled probing study of the agents' memory, compared with a landmark-based SLAM baseline.
+  \end{itemize}
+\end{itemize}
+
+\section{Background and related work \normalfont[$\sim$1.5 pages]}
+\begin{itemize}
+  \item Cognitive maps: Tolman (1948), Lynch (\emph{The Image of the City}, 1960), grid cells (Moser et al.).
+  \item Emergent maps in artificial agents:
+  \begin{itemize}
+    \item Banino et al.\ (2018): grid-like units and vector-based navigation in a recurrent agent.
+    \item Wijmans et al.\ (2023): maps decoded from the memory of blind navigation agents.
+  \end{itemize}
+  \item RL methods: DQN (Mnih et al.), DRQN for partial observability (Hausknecht \& Stone),
+        SARSA, Hindsight Experience Replay (Andrychowicz et al.), curriculum learning (Bengio et al.),
+        novelty and intrinsic rewards (Pathak et al.; Burda et al.).
+  \item Robotics: landmark-based SLAM as the engineered counterpart of ``a map built from landmarks''.
+  \item What is new: a real-city, coordinate-free setting and a probing comparison with controls and a SLAM baseline.
+\end{itemize}
+
+\section{Environment \normalfont[$\sim$1 column]}
+\begin{itemize}
+  \item \done\ Setup: Copenhagen from OpenStreetMap, 900\,m radius, 2{,}012 nodes, 11 landmarks.
+  \item \done\ Real city data instead of a synthetic maze.\\
+        \why{humans learn real cities; irregular streets and landmarks make the mapping question meaningful.}
+  \item \done\ The agent never sees coordinates; position exists only as hidden ground truth for probing.\\
+        \why{otherwise the position would be in the input and decoding it from memory would prove nothing (RQ1).}
+  \item \done\ Observation: heading, which of 12 directions have a road, street features, surroundings,
+        landmark visibility/bearing/distance, goal.\\
+        \why{this is roughly what a pedestrian can perceive; the goal is given as a landmark, not a position.}
+  \item \done\ Landmark visibility blocked by building footprints; towers and spires visible over roofs.\\
+        \why{otherwise narrow streets hide even the tallest landmarks.}
+  \item \done\ Action: leave through one of 12 egocentric 30$^\circ$ sectors.\\
+        \why{at 7\% of nodes two exits are closer than 30$^\circ$; 12 sectors keep the action space small
+        without losing real choices.}
+  \item \done\ Reward $-1$ per step, $0$ at the goal.\\
+        \why{the shortest route is the objective, and the reward gives no hint about where the goal is.}
+  \item \done\ Cyclist network, one-way streets ignored, parallel carriageways not merged, 36\,m node spacing.\\
+        \why{a walking network duplicates every street with sidewalks and a car network misses pedestrian streets;
+        44\% of segments are one-way and enforcing them would forbid turning back; 18\,m spacing doubles trip length
+        without adding decisions; one-ways can later serve as the detour test (RQ2).}
+  \item Why AI is needed: reward is sparse, the state is partially observable, and trips are long
+        (the median start is 32 hops from the goal).
+\end{itemize}
+
+\section{Methods \normalfont[$\sim$2 pages]}
+\begin{itemize}
+  \item \done\ Value-based agents from the DQN family (SARSA variant still to do).\\
+        \why{the state space is huge but there are only 12 discrete actions.}
+  \item \done\ Recurrent layer (DRQN: linear encoder, LSTM with 256 units, Q-head) instead of a feedforward network.\\
+        \why{the observation is partial, so the agent must keep information over time; this memory is also
+        what we probe.}
+  \item \open\ Length of the sequences used for recurrent updates (currently 5 steps, hidden state reset to zero
+        for each sampled sequence) and the target-network update (currently a soft update every step).\\
+        \why{sequences that are too short never train the memory to hold information over long trips, which works
+        against the map hypothesis; to be checked with Iv\'an.}
+  \item \done\ Action masking (only roads that exist can be chosen).\\
+        \why{invalid actions only waste steps and slow learning.}
+  \item \done\ Start-distance curriculum with 15 stages, from 1--3 hops up to the full map, each with a step limit;
+        the next stage starts when the success rate over the last 50 episodes is at least 80\%.\\
+        \why{from a normal start a random agent almost never reaches the goal (about 0\% beyond 20 hops), so the
+        reward gives nothing to learn from; starting near the goal gives a signal early.}
+  \item \wip\ Hindsight Experience Replay, future strategy, goals are landmark ids. The environment hooks
+        (achieved goal, recomputed reward, goal relabelling) exist; using them in the agent is still to do.\\
+        \why{failed episodes are relabelled as successes for a landmark that was reached anyway, which
+        multiplies the useful experience under sparse reward.}
+  \item \todo\ Novelty-seeking intrinsic reward.\\
+        \why{encourages exploring the whole map, which a map-building agent needs; to be compared with and
+        without it.}
+  \item \todo\ Recurrent SARSA variant.\\
+        \why{on-policy counterpart of DRQN; shows whether the result depends on the learning algorithm.}
+  \item \todo\ Landmark-based SLAM baseline.\\
+        \why{an engineered method for the same problem; shows what a hand-built map achieves compared
+        with the learned one.}
+  \item Probing (RQ1):
+  \begin{itemize}
+    \item \todo\ Record hidden states and true positions, fit a ridge regression to position and to the vector to
+          landmarks that are currently out of sight, test on held-out episodes.\\
+          \why{a simple probe can only read information that is already in the memory; testing on unseen
+          episodes avoids memorising trips.}
+    \item \todo\ Controls: untrained network fed the same observations, raw observation alone, observation plus
+          hidden state, shuffled labels.\\
+          \why{part of the position can be read from what is visible right now, and even a random recurrent
+          network keeps some history; a map claim needs a gain over these.}
+    \item \todo\ Memoryless (feedforward) agent as an additional control.\\
+          \why{shows what recurrence adds.}
+  \end{itemize}
+  \item \todo\ RQ3: ablate cue groups and silence hidden units; RQ5: analyse lost-agent episodes.
+        \why{show what the memory is used for, not only what it contains.}
+  \item \todo\ Several seeds, variance reported.\\
+        \why{RL results vary between runs, so differences between methods need variance bars to mean anything.}
+\end{itemize}
+
+\section{Results \normalfont[$\sim$1.5 pages]}
+\begin{itemize}
+  \item Planned tables: success rate and path length for random, DRQN, DRQN+HER, +novelty,
+        recurrent SARSA, SLAM and shortest path; probe error in metres with all controls.
+  \item Planned figures: city map with landmarks; learning curves over seeds with variance bars;
+        decoded versus true positions on the map; detour or lost-agent example.
+  \item \wip\ Current state:
+  \begin{itemize}
+    \item a DRQN agent has been trained with the curriculum; its reward curve over about 3{,}850 episodes
+          suggests it advanced through the stages, but success rates and saved weights are not available yet;
+    \item no probing results yet; the agent is being re-run and saved so that RQ1 can be tested.
+  \end{itemize}
+  \item \todo\ Training time and hardware.
+\end{itemize}
+
+\section{Discussion \normalfont[$\sim$1 column]}
+\begin{itemize}
+  \item Strengths and limits: one city, 11 landmarks, linear probes, few seeds.
+  \item Why recurrent value-based agents and not policy gradient; what the SLAM comparison shows.
+  \item A map may appear only partly or only near landmarks (RQ4); a negative result is still reportable
+        if the controls are sound.
+  \item Generalisation to other cities and games; future work: larger area, closures as detour test (RQ2).
+\end{itemize}
+
+\section{Conclusion \normalfont[$\sim$0.5 column]}
+\begin{itemize}
+  \item Restate question, setup and findings; list next steps.
+\end{itemize}
+
+\section{References \normalfont[at least 10, at least 5 academic]}
+\begin{itemize}
+  \item Banino et al.\ 2018, \emph{Nature}; Wijmans et al.\ 2023, ICLR.
+  \item Mnih et al.\ 2015 (DQN); Hausknecht \& Stone 2015 (DRQN).
+  \item Andrychowicz et al.\ 2017 (HER); Bengio et al.\ 2009 (curriculum); Pathak et al.\ 2017; Burda et al.\ 2019.
+  \item Montemerlo et al.\ 2002 (FastSLAM); Tolman 1948; Lynch 1960.
+  \item Boeing 2017 (OSMnx); Towers et al.\ 2024 (Gymnasium).
+\end{itemize}
+
+\section{Plan until the deadline (21 December)}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Item & Status \\
+\midrule
+Environment and curriculum interface & done \\
+DRQN with curriculum & trained, weights to be saved \\
+Probing pipeline with controls & todo \\
+HER in the agent, novelty reward, recurrent SARSA & todo \\
+SLAM baseline & todo \\
+Several seeds, final figures and tables & todo \\
+Draft of the report & todo \\
+Video trailer & todo \\
+\bottomrule
+\end{tabular}
+
+\section{Questions for the supervisor}
+\begin{itemize}
+  \item Is a linear probe with these controls enough evidence for a ``map'', or should we add more?
+  \item Which research questions should we cut if time is short (RQ2, RQ4)?
+  \item Is one city with 11 landmarks acceptable?
+\end{itemize}
+
+\end{document}

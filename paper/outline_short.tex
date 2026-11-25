@@ -1,0 +1,91 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=black]{hyperref}
+
+\setlist[itemize]{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.4em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcommand{\done}{\textbf{[done]}}
+\newcommand{\wip}{\textbf{[in progress]}}
+\newcommand{\todo}{\textbf{[todo]}}
+
+\title{Can an RL Agent Form a Human-Like Cognitive Map?\\\large Project outline}
+\author{Jakub Kos \and Iv\'an S\'anchez Gala}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+\begin{itemize}
+  \item Humans learn a city from what they perceive while moving, not from coordinates.
+        We train an RL agent under the same restriction and ask whether an internal map forms in its memory.
+  \item Research questions:
+  \begin{itemize}
+    \item RQ1: can the agent's position be decoded from its memory although it never observes it?
+    \item RQ2: does it take new detours when familiar roads are closed? (if time allows)
+    \item RQ3: which cues does the map rely on: landmarks, self-motion or street layout?
+    \item RQ4: does the map show human-like distortions, e.g.\ higher accuracy near landmarks?
+    \item RQ5: does the agent get lost, and does it recover at a known landmark?
+  \end{itemize}
+\end{itemize}
+
+\section{Related work}
+\begin{itemize}
+  \item Emergent maps and grid cells in agents: Banino et al.\ (2018), Wijmans et al.\ (2023).
+  \item Recurrent and sparse-reward RL: DQN, DRQN, SARSA, Hindsight Experience Replay, curriculum learning,
+        intrinsic novelty rewards.
+  \item Robotics: landmark-based SLAM as an engineered comparison.
+\end{itemize}
+
+\section{Environment}
+\begin{itemize}
+  \item \done\ Copenhagen from OpenStreetMap (900\,m radius): 2{,}012 nodes about 36\,m apart, 11 landmarks
+        with line of sight blocked by buildings.
+  \item \done\ Gymnasium interface: 78-dimensional egocentric observation (heading, exits, street features,
+        surroundings, landmark visibility and bearing, goal); 12 egocentric actions;
+        reward $-1$ per step and $0$ at the goal; the agent never sees its coordinates.
+  \item \done\ Start-distance curriculum and Hindsight Experience Replay hooks in the environment.
+\end{itemize}
+
+\section{Methods}
+\begin{itemize}
+  \item \done\ DRQN: linear encoder, LSTM (256 units), Q-head, action masking, 15-stage curriculum up to the full map.
+  \item \wip\ Hindsight Experience Replay inside the agent; \todo\ novelty-seeking intrinsic reward;
+        \todo\ recurrent SARSA variant.
+  \item \todo\ Landmark-based SLAM baseline.
+  \item \todo\ Probing of the memory (RQ1): decode position, and the direction to landmarks out of sight,
+        from the hidden state with a simple regression on held-out episodes.
+        Controls: untrained network, raw observation, memoryless agent.
+  \item \todo\ RQ3 and RQ5: ablate cue groups and hidden units; analyse lost-agent episodes.
+\end{itemize}
+
+\section{Results so far}
+\begin{itemize}
+  \item A DRQN agent has been trained with the curriculum; its reward curve suggests it progressed through the stages.
+        Success rates and saved weights are being produced.
+  \item No probing results yet.
+\end{itemize}
+
+\section{Plan until 21 December}
+\begin{itemize}
+  \item Save the trained agent and evaluate success rate over several seeds.
+  \item Probe the memory (RQ1) with controls; compare with the SLAM baseline.
+  \item Add HER, novelty reward and recurrent SARSA if time allows; RQ2--RQ5 as far as time permits.
+  \item Report (6--8 pages, double column) and video trailer.
+\end{itemize}
+
+\section{Questions}
+\begin{itemize}
+  \item Is a regression probe with these controls enough evidence for a ``map''?
+  \item Which research questions should we cut if time is short?
+  \item Is one city with 11 landmarks acceptable?
+\end{itemize}
+
+\end{document}
