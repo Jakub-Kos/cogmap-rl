@@ -57,7 +57,7 @@ def episode_reward_plot(rewards, frame_idx, window_size=5, Title=None, step_size
         plt.show()
     else:
         plt.savefig('episode_rewards.png')
-        plt.show(block=True)
+        plt.close()
     return fig,ax
 
 

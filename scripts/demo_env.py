@@ -61,6 +61,10 @@ def main():
         wins += d
     print(f"random agent success rate: {wins}/50 within {env.max_steps} steps")
     print(f"figures written to {FIG}")
+    print(env.observation_space.shape[0])
+    print(env.action_space.n)
+    print(env.action_space.sample())
+    
 
 
 if __name__ == "__main__":
