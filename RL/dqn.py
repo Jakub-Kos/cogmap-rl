@@ -11,7 +11,7 @@ from helper import episode_reward_plot, monitorize_learning
 import numpy as np
 from ReplayBuffer import EpisodeReplayBuffer
 import math
-import os, pickle, re, glob
+import os, pickle, re, glob, random
 import networkx as nx
 from pathlib import Path
 
