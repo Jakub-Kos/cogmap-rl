@@ -57,8 +57,11 @@
 \section{Methods}
 \begin{itemize}
   \item \done\ DRQN: linear encoder, LSTM (256 units), Q-head, action masking, 15-stage curriculum up to the full map.
-  \item \wip\ Hindsight Experience Replay inside the agent; \todo\ novelty-seeking intrinsic reward;
-        \todo\ recurrent SARSA variant.
+  \item \done\ Training on 16-step sequences with an 8-step burn-in (earlier runs used 5 steps),
+        checkpoints with resume, and a greedy evaluation that draws each episode against the shortest path.
+  \item \wip\ Hindsight Experience Replay: relabelling of reached landmarks is written in the agent,
+        but not yet used in the training runs.
+  \item \todo\ Novelty-seeking intrinsic reward; \todo\ recurrent SARSA variant.
   \item \todo\ Landmark-based SLAM baseline.
   \item \todo\ Probing of the memory (RQ1): decode position, and the direction to landmarks out of sight,
         from the hidden state with a simple regression on held-out episodes.
@@ -68,16 +71,28 @@
 
 \section{Results so far}
 \begin{itemize}
-  \item A DRQN agent has been trained with the curriculum; its reward curve suggests it progressed through the stages.
-        Success rates and saved weights are being produced.
+  \item Greedy evaluation on 10 fixed start--goal pairs (limit 600 steps, shortest paths 8--50 steps):
+  \begin{itemize}
+    \item 5-step sequences, checkpoint at 449k steps: 5 of 10 reached, successful paths about 1.2 times the shortest;
+    \item same setup, checkpoint at 583k steps: 0 of 10;
+    \item 16-step sequences with burn-in, checkpoint at 304k steps: 0 of 10.
+  \end{itemize}
+  \item The reward curves during curriculum training looked like progress, but the greedy evaluation shows that
+        the agent does not yet solve the task: it reaches some goals and in the failure cases we inspected stays near
+        its start until the time limit. Our reading is that it handles close goals but not long trips.
+  \item Performance changes a lot between checkpoints, and 10 episodes is a small sample.
+  \item Running now: more training of the same model, a run with changed hyperparameters, and HER.
   \item No probing results yet.
 \end{itemize}
 
 \section{Plan until 21 December}
 \begin{itemize}
-  \item Save the trained agent and evaluate success rate over several seeds.
-  \item Probe the memory (RQ1) with controls; compare with the SLAM baseline.
-  \item Add HER, novelty reward and recurrent SARSA if time allows; RQ2--RQ5 as far as time permits.
+  \item Make training stable (current runs fluctuate between checkpoints); evaluate on more episodes and seeds,
+        reporting success by trip length.
+  \item Probe the memory (RQ1) on a saved checkpoint with controls, first on close goals where the agent works;
+        compare with the SLAM baseline.
+  \item Switch HER on in training, then novelty reward and recurrent SARSA if time allows;
+        RQ2--RQ5 as far as time permits.
   \item Report (6--8 pages, double column) and video trailer.
 \end{itemize}
 
@@ -86,6 +101,8 @@
   \item Is a regression probe with these controls enough evidence for a ``map''?
   \item Which research questions should we cut if time is short?
   \item Is one city with 11 landmarks acceptable?
+  \item The agent only handles close goals so far; is probing it on short trips first a sensible
+        intermediate step, or should we fix long trips first?
 \end{itemize}
 
 \end{document}
