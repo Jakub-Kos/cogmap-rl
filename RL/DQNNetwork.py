@@ -2,33 +2,6 @@
 import torch.nn as nn
 import torch.nn.functional as F
 
-
-class DQNNetwork(nn.Module):
-    """The neural network used to approximate the Q-function. Should output n_actions Q-values per state."""
-
-    def __init__(self, num_obs, num_actions, hid=64):
-        super(DQNNetwork, self).__init__()
-
-        self.fc1 = nn.Linear(num_obs, hid)  # entrada
-        self.fc2 = nn.Linear(hid, hid)  # hidden 1
-        self.fc3 = nn.Linear(hid, hid)  # hidden 2
-        self.Q = nn.Linear(hid, num_actions)  # sortida
-
-
-
-    def forward(self, state):
-        x = F.relu(self.fc1(state))
-        x = F.relu(self.fc2(x))
-        x = F.relu(self.fc3(x))
-        output = self.Q(x)
-
-        return output
-
-
-    def init_weights(self, m):
-        if type(m) == nn.Linear:
-            nn.init.orthogonal_(m.weight)
-
 class DRQNNetwork(nn.Module):
     def __init__(self, num_obs, num_actions, hid=64):
         super().__init__()

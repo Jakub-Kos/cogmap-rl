@@ -268,8 +268,9 @@ class DRQN:
         # Reset environment and episode reward
         if self.use_curriculum:
             self.apply_stage() 
-        obs, _ = self.reset_env()
-
+        obs, info = self.reset_env()
+        episode_goal = info["desired_goal"]
+        episode_achieved = [info["achieved_goal"]]
         episode_rewards = []
         episode_obs = [obs]
         episode_terminated = []
@@ -287,8 +288,8 @@ class DRQN:
                         epsilon = epsilon_by_timestep(timestep=self.total_steps)
                         action = self.select_action(obs, epsilon=epsilon)
                         
-                        next_state, reward, terminated, truncated, _ = self.env.step(action)
-
+                        next_state, reward, terminated, truncated, info = self.env.step(action)
+                        episode_achieved.append(info["achieved_goal"])
                         # self.replay_buffer.put(obs, action, reward, next_state, terminated, truncated)
                         obs = next_state
 
@@ -303,7 +304,11 @@ class DRQN:
 
                             # ...reset environment and log episode reward
                             self.all_rewards.append(sum(episode_rewards))
-                            obs, _ = self.reset_env()
+                            if self.her_k > 0:
+                                self.add_her_episodes(episode_obs, episode_actions, episode_goal, episode_achieved)
+                            obs, info = self.reset_env()
+                            episode_goal = info["desired_goal"]
+                            episode_achieved = [info["achieved_goal"]]
                             self.replay_buffer.put_episode(episode_obs, episode_actions, episode_rewards, episode_terminated)
                             # successes.append(bool(terminated))
                             self.stage_successes.append(bool(terminated))
@@ -435,7 +440,7 @@ class DRQN:
             obs, _ = self.reset_env(seed=seed + ep)        # also resets the LSTM hidden state
             done = trunc = False
             while not (done or trunc):
-                action = self.select_action(obs, epsilon=0.0)
+                action = self.select_action(obs, epsilon=0.02)
                 obs, _, done, trunc, _ = self.env.step(action)
 
             optimal = nx.shortest_path(graph, self.env.path[0], self.env.goal_node)
@@ -477,7 +482,7 @@ if __name__ == '__main__':
     worst = max(env._hops_from(lm.node).max() for lm in env.city.landmarks)
     print("Worst-case optimal steps:", worst)
     # Create DQN agent
-    dqn = DRQN(env, hid=256, replay_size=20000, batch_size=64, gamma=0.999, lr=0.0003, tau=0.2, seq_len=16, burn_in=8)
+    dqn = DRQN(env, hid=256, replay_size=20000, batch_size=64, gamma=0.999, lr=0.0003, tau=0.2, seq_len=16, burn_in=8, her_k=4)
     if a.eval:
         dqn.load_checkpoint("checkpoints", "drqn", step=a.step)
         dqn.evaluate(n_episodes=10, out_dir=f"figures/eval_{dqn.total_steps}")

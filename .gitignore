@@ -13,7 +13,7 @@ data/*
 # built-city snapshot so the demo works offline
 !data/copenhagen_*_city.pkl
 cache/
-checkpoints/
+# !checkpoints/
 runs/
 wandb/
 *.pt
