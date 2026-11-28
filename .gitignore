@@ -16,5 +16,5 @@ cache/
 # !checkpoints/
 runs/
 wandb/
-*.pt
-*.pth
+# *.pt
+# *.pth
