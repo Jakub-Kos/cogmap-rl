@@ -82,7 +82,7 @@ from cogmap.agents.her import future_goals        # 'future' strategy: landmarks
 ## Quick start
 
 ```bash
-python -m venv .venv && .venv/Scripts/activate      # Windows; use bin/activate elsewhere
+python -m venv .venv && .venv/Scripts/activate      # Windows; use bin/activate elsewhere (.venv\Scripts\Activate.ps1)
 pip install -e .[dev]
 pip3 install torch torchvision    # Windows; check https://pytorch.org/get-started/locally/ we use cuda 13.2
 python scripts/fetch_extract.py   # one-off, ~50 MB
