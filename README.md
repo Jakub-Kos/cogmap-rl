@@ -109,8 +109,20 @@ obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 src/cogmap/env/        OSM → graph pipeline, features, Gymnasium env, rendering   (Jakub)
 src/cogmap/agents/     DRQN, recurrent SARSA, HER, novelty reward
+third_party/pRNN/      Levenstein et al. code, unmodified (submodule, commit 316ac4cf)
 paper/                 report (6–8 pages, double column)
 docs/                  plan, course instructions, papers + notes
+```
+
+## Replication code (`third_party/pRNN`)
+
+The sequential predictive learning code of Levenstein et al. (2024), from
+[LevensteinLab/pRNN](https://github.com/LevensteinLab/pRNN), included **unmodified** as a git submodule pinned to commit
+`316ac4cf`. Our changes live in our own files, not in theirs.
+
+```bash
+git clone --recurse-submodules <this repository>      # or, in an existing clone: git submodule update --init
+pip install -e third_party/pRNN                      # installs their package `prnn`
 ```
 
 ## Plan
