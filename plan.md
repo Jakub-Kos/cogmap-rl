@@ -1,0 +1,35 @@
+# Plan
+
+New start. Before, we trained an RL agent in Copenhagen and looked for a map in its memory. We did not find one, and we
+could not tell if that was because there was no map or because the agent was bad.
+Now we start from a paper where we know a map appears, and move step by step towards our city.
+
+**Paper:** Levenstein et al. 2024, *Sequential predictive learning is a unifying theory for hippocampal representation
+and replay*. A recurrent network that only predicts what it will see next (here: masked, so it sees only every 6th
+observation) ends up with a map of a small room in its memory. Their code is in `third_party/pRNN`.
+
+**Rule:** change one thing at a time. After each step we check that the map is still there, and we always compare with
+two controls: the raw observation without a network, and the same network untrained.
+
+## Steps
+
+- [ ] **1. Reproduce their room.** Run their code, their network, their room. Do we get the same map?
+  Add the controls they did not have: raw observation, and error at places we left out of the fitting.
+- [ ] **2. Our own network.** Replace their network with an LSTM like the one we use. Same result?
+- [ ] **3. Streets instead of a room.** Replace the open room by a small grid of streets and blocks, where moving is only
+  along streets. Does the map still form?
+- [ ] **4. Our observation instead of pixels.** Heading, exits, landmarks in sight, like in our Copenhagen environment.
+  Does it still work with the kind of input we will use in the city?
+- [ ] **5. Copenhagen.** First a small piece of the real street graph, then the whole city (2012 nodes).
+  Does it survive the real map and the size?
+- [ ] **6. Back to RL.** The agent navigates to goals (DRQN) and we add the prediction task as an extra loss.
+  Is the map still there when the agent has a goal and chooses its own actions?
+
+## How we measure a map
+
+- **sRSA:** do states that are close in space also have similar hidden states?
+- **Decoding:** fit a linear map from hidden state to position, test at places left out of the fitting. Error in squares
+  or metres.
+- **Controls:** the raw observation, the untrained network, a constant guess.
+- **Isomap picture:** only a picture to look at, not a measure.
+- Several seeds each (3), and we write down what did not work too.
