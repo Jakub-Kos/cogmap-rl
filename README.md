@@ -109,8 +109,6 @@ obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 src/cogmap/env/        OSM → graph pipeline, features, Gymnasium env, rendering   (Jakub)
 src/cogmap/agents/     DRQN, recurrent SARSA, HER, novelty reward
-src/cogmap/baselines/  landmark-based SLAM
-src/cogmap/analysis/   probing the memory (RQ1–RQ5)
 paper/                 report (6–8 pages, double column)
 docs/                  plan, course instructions, papers + notes
 ```
