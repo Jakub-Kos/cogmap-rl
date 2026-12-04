@@ -1,0 +1,11 @@
+\begin{abstract}
+Humans learn a city from what they see while they move, without being told coordinates.
+We ask if an artificial agent can do the same: if it walks through a road network of Copenhagen and only sees what a pedestrian sees
+(heading, street layout, landmarks in sight, surroundings), does it build an internal map that we can read out of its memory?
+Our first reinforcement learning (RL) agent did not show such a map, and we could not tell if the map was missing or the agent was bad.
+So we first follow Levenstein et al., who show that a recurrent network trained only to predict its observations gets a map-like memory in a small room.
+We reproduce their result with their code, and add two controls they do not have: the raw observation without a network, and decoding at places left out of the fit.
+The network that predicts masked observations carries a map that works at left-out places (error 0.7 squares against 7 for the raw view); the next-step network is weaker (1.2 squares).
+\TODO{what we do next and find: our own LSTM, streets, our observation, a piece of Copenhagen, the whole city}
+\TODO{one sentence on the RL agent (DRQN, goals) and whether the map survives}
+\end{abstract}

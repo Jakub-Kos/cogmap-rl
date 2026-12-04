@@ -1,0 +1,11 @@
+\section{Related work}
+\paragraph{Predictive learning and maps.}
+Levenstein et al.\ \cite{levenstein2024} train a recurrent network on random walks in a small room.
+It gets what the agent sees and does, and has to predict what it will see.
+The hidden state ends up organised like the room, although position is never an input and there is no reward.
+\paragraph{Maps in navigating agents.}
+Banino et al.\ \cite{banino2018} found grid-like units in a network trained to navigate,
+and Wijmans et al.\ \cite{wijmans2023} found that blind agents trained to navigate remember a map of the place.
+\paragraph{RL and robotics.}
+\TODO{DQN and DRQN (recurrent), recurrent SARSA, hindsight experience replay, novelty reward, landmark-based SLAM: one or two lines each, with references}
+\TODO{what is different from us: they train the task, we study the memory (or both, in the last step)}

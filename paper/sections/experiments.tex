@@ -1,0 +1,45 @@
+\section{Experiments}
+\subsection{Replication in their room}
+Masked and next-step, three seeds each, 80{,}000 sequences of 600 steps.
+The runs took about 24 hours each on a PC with 12 cores (CPU only, six runs at the same time, one thread each).
+\TODO{evaluation details: length of the walks used for decoding, number of walks averaged}
+
+Table~\ref{tab:step1} shows the end of training.
+Both networks are well above the untrained network and the raw view (sRSA $-0.18$).
+The masked network is better on sRSA (0.66--0.70 against 0.32--0.37), as in the paper.
+Their decoder gives a smaller error for next-step (0.04 against 0.15), the opposite order;
+we do not know yet why, but their decoder only has to name a square it has been fitted on.
+At places left out of the fit the masked network is clearly better:
+0.72--0.76 squares against 1.2--1.3, while the raw view and the untrained network are at 7 squares and the constant guess at 8.9.
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+ & sRSA & Decoder & Left-out \\
+\midrule
+masked & .66--.70 & 0.15--0.16 & 0.72--0.76 \\
+next-step & .32--.37 & 0.03--0.04 & 1.22--1.27 \\
+masked, untrained & .11--.13 & 6.3--7.3 & 7.1 \\
+next-step, untrained & .03--.06 & 3.1--3.6 & \\
+raw view & $-.18$ & 5.5 & 7.4 \\
+constant guess & & & 8.9 \\
+\bottomrule
+\end{tabular}
+\caption{Their room at 80{,}000 sequences. Range over three seeds. Error in squares (city-block for their decoder, ``Decoder'';
+mean error of a ridge regression at left-out places). The untrained and raw-view rows are the same for all seeds.}
+\label{tab:step1}
+\end{table}
+Next-step does not fail completely: its sRSA is about a third, much more than the untrained network.
+The masked sRSA peaks early (0.78--0.81 after 20{,}000--36{,}000 sequences) and slides to about 0.68, while its error keeps falling.
+\TODO{figure: learning curves for both variants}
+\TODO{figure: Isomap picture of the hidden states}
+\TODO{spatial units: about 290 of 500 for masked, 170--180 for next-step}
+
+\subsection{Our LSTM, streets, our observation}
+\TODO{results of the next steps}
+
+\subsection{Copenhagen}
+\TODO{a piece of the city, then the whole city}
+
+\subsection{RL agent}
+\TODO{DRQN with and without the prediction loss; success rate, path length, decoding error; several seeds}

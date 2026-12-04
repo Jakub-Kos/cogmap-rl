@@ -1,0 +1,12 @@
+\section{Environment}
+\TODO{figure: from OpenStreetMap data to the graph to the observation at one node (the one in the project plan)}
+We use the OpenStreetMap road network of Copenhagen, 900\,m around the centre.
+The graph has intersections and street nodes about 36\,m apart, 2012 nodes in all, and each node has features of its surroundings.
+\paragraph{Observation.}
+Heading, which of 12 sectors have a road leaving the node, street features (road type, lanes, bridge, distance to the junction),
+surroundings (building density, green, water, traffic light), and landmarks in line of sight (blocked by building footprints).
+The agent never sees its coordinates.
+\TODO{the exact observation we finally use, including the coarser version for the prediction task}
+\paragraph{Task for RL.}
+Reach a given node from a random start, with reward $-1$ per step and $0$ at the goal.
+\TODO{curriculum, goal handling}

@@ -1,0 +1,24 @@
+\section{Introduction}
+When a person walks through a new city, they do not read coordinates.
+They see the street ahead, which way they face and a few landmarks, and after a while they have a rough mental map \cite{tolman1948}.
+We want to know if an RL agent that gets only this kind of input forms a map, and if we can find it in its memory.
+This matters because it tests whether map-like representations appear from the training alone,
+and because locating yourself in a map and moving around it is also a basic task in robotics.
+
+Our original plan was to train an RL agent (DQN family with recurrence) to reach goals in a Copenhagen road network
+and then decode the agent's position from its hidden state.
+\TODO{one or two lines on the first agent and what it reached (goals from up to about ten steps away), and where the details are}
+It did not show a map that we could read out, but we could not say why.
+So we changed the approach: first reproduce a setting where we know a map appears,
+then change it one thing at a time towards our city.
+
+\paragraph{Questions.}
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textbf{Q1} Can we reproduce the map of Levenstein et al.\ with their code, and does it survive our own network?
+  \item \textbf{Q2} Does it survive when movement is limited to streets, and when pixels are replaced by our kind of observation?
+  \item \textbf{Q3} Does it work on a piece of real Copenhagen, and on the whole city?
+  \item \textbf{Q4} Is the map still there when the agent has a goal and chooses its own actions (RL)?
+  \item \TODO{our original sub-questions from the project plan: which cues the map relies on, human distortions near landmarks, getting lost; keep the ones we answer}
+\end{itemize}
+\TODO{contributions in two or three sentences, once there are more results}

@@ -1,0 +1,34 @@
+\section{Method}
+\subsection{Predictive learning (replication)}
+We use the code of Levenstein et al.\ unchanged (commit \texttt{316ac4cf}, a submodule in our repository) and the settings of their Table~1.
+Their room is an 18$\times$18 L-shaped MiniGrid room with coloured shapes on the floor.
+The agent walks at random (forward 0.6, left 0.15, right 0.15, stop 0.1) and sees a 7$\times$7$\times$3 view in front of it.
+The network has 500 recurrent units (layer norm, ReLU, noise 0.03, dropout 0.15 on the view)
+and is trained with RMSProp, learning rate $2\cdot10^{-3}$, one sequence of 600 steps per update, 80{,}000 sequences.
+We compare two tasks.
+\emph{Next-step:} the network sees the view at every step and predicts the next one.
+\emph{Masked:} it sees the view only every sixth step ($k=5$) and has to predict the missing ones from the actions.
+The paper says the masked one gives a room-shaped state space and the next-step one does not.
+
+\subsection{How we measure a map}
+\paragraph{sRSA.}
+Spearman correlation between the distance of two positions and the cosine distance of the hidden states at those positions.
+\paragraph{Decoding.}
+Their linear decoder picks one of the 324 squares from the hidden state; we report the mean city-block error in squares.
+\paragraph{Spatial units.}
+The number of units where more than half of the variance is explained by position.
+\paragraph{Our controls (not in the paper).}
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \emph{Raw view:} the same decoder and sRSA on the view itself, without a network.
+  If the view already tells the place, decoding proves little.
+  \item \emph{Left-out places:} their decoder can only name squares it was fitted on.
+  We cut the room into 3$\times$3 blocks in five groups, fit a ridge regression to $(x,y)$ without one group, and test inside it.
+  \item \emph{Untrained network and a constant guess} as the floor.
+\end{itemize}
+We chose the mean and not the median error after seeing short runs; the median is 0 for everything in the room.
+\TODO{the same measures in metres for the street and city worlds; Isomap pictures (a picture only, not a measure)}
+
+\subsection{Our changes}
+\TODO{our LSTM cell instead of theirs (256 units), the street grid, our observation, the city cut-out and the whole city}
+\TODO{the RL agent: DRQN, prediction as an extra loss, hindsight experience replay, novelty reward, SLAM baseline}
