@@ -13,8 +13,16 @@ two controls: the raw observation without a network, and the same network untrai
 
 ## Steps
 
-- [ ] **1. Reproduce their room.** Run their code, their network, their room. Do we get the same map?
+- [x] **1. Reproduce their room.** Run their code, their network, their room. Do we get the same map?
   Add the controls they did not have: raw observation, and error at places we left out of the fitting.
+  - Yes. Masked (k = 5) and next-step, 3 seeds each, 80,000 sequences, their code unchanged (`replication/run.sh`).
+  - Ran on a second PC with Fedora (12 cores, 62 GB, CPU only), all six runs at the same time with 1 thread each.
+    Started 3 December 2026 at about 18:15 and finished 4 December between 17:57 and 18:53: about 24 hours per run.
+  - sRSA: masked 0.66 to 0.70, next-step 0.32 to 0.37, untrained 0.11 or less, raw view -0.18.
+  - Our test at places left out of the fit (`replication/unseen.py`, error in squares): masked 0.72 to 0.76,
+    next-step 1.2 to 1.3, raw view 7.4, untrained 7.1, constant guess 8.9.
+  - So the masked network carries a map that works at places it was not fitted on, and the raw view does not.
+    The next-step network is weaker, as in the paper.
 - [ ] **2. Our own network.** Replace their network with an LSTM like the one we use. Same result?
 - [ ] **3. Streets instead of a room.** Replace the open room by a small grid of streets and blocks, where moving is only
   along streets. Does the map still form?
