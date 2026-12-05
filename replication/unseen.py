@@ -82,7 +82,16 @@ def unseen_test(fit_x, fit_pos, test_x, test_pos):
 
 def untrained_nets(env):
     torch.manual_seed(8)
-    return {"untrained (500)": PredictiveNet(env, hidden_size=500, pRNNtype="Masked", bptttrunc=600)}
+    nets = {"untrained (500)": PredictiveNet(env, hidden_size=500, pRNNtype="Masked", bptttrunc=600)}
+    from lstm_cell import LSTMCell
+    from train_lstm import register
+
+    register()
+    torch.manual_seed(8)
+    nets["untrained LSTM (256)"] = PredictiveNet(
+        env, hidden_size=256, pRNNtype="Masked", bptttrunc=600, neuralTimescale=1, cell=LSTMCell
+    )
+    return nets
 
 
 def features(obs, act, state, nets, rng):
