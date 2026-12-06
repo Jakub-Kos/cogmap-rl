@@ -23,7 +23,16 @@ two controls: the raw observation without a network, and the same network untrai
     next-step 1.2 to 1.3, raw view 7.4, untrained 7.1, constant guess 8.9.
   - So the masked network carries a map that works at places it was not fitted on, and the raw view does not.
     The next-step network is weaker, as in the paper.
-- [ ] **2. Our own network.** Replace their network with an LSTM like the one we use. Same result?
+- [x] **2. Our own network.** Replace their network with an LSTM like the one we use. Same result?
+  - Yes. Masked task (k = 5) with our LSTM cell, 256 units, 3 seeds, 80,000 sequences (`replication/run.sh LSTM`).
+    Their code is unchanged, only the cell is ours (`replication/lstm_cell.py`, tested against `torch.nn.LSTM`).
+  - Ran on the Fedora PC, the three runs started together on 5 December 2026 at 2:14 and finished on 6 December
+    between 18:34 and 19:51: about 40 hours per run.
+  - sRSA 0.77 to 0.78 (their network 0.66 to 0.70). Left-out places 0.51 to 0.63 squares (their network 0.72 to 0.76),
+    untrained LSTM 7.9, raw view 7.4, constant guess 8.9.
+  - So the LSTM builds the map and it works at left-out places at least as well as their network. Their own decoder
+    gives a slightly worse error (0.2 to 0.3 against 0.15).
+  - Not done: smaller LSTMs.
 - [ ] **3. Streets instead of a room.** Replace the open room by a small grid of streets and blocks, where moving is only
   along streets. Does the map still form?
 - [ ] **4. Our observation instead of pixels.** Heading, exits, landmarks in sight, like in our Copenhagen environment.
