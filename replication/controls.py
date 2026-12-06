@@ -26,6 +26,7 @@ with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
     from prnn.utils.Architectures import MaskedRNN
     from prnn.utils.env import make_env
     from prnn.utils.LinearDecoder import linearDecoder
+    import streets  # noqa: F401  (registers the street world)
 
 
 def walk(env, agent, steps):
@@ -59,7 +60,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("nets", nargs="*", help="saved networks (.pkl), globs allowed")
     p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--env", default="LRoom-18x18-v0")
+    p.add_argument("--env", default="LRoom-18x18-v0", help="LRoom-Streets-18x18-v0 for the street world")
     p.add_argument("--fit-steps", type=int, default=15000)
     p.add_argument("--test-steps", type=int, default=2000)
     p.add_argument("--updates", type=int, default=5000)

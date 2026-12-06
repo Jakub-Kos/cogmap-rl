@@ -31,6 +31,7 @@ with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
     from prnn.utils.agent import create_agent
     from prnn.utils.env import make_env
     from prnn.utils.predictiveNet import PredictiveNet
+    import streets  # noqa: F401  (registers the street world)
 
 FOLDS, BLOCK = 5, 3
 LAMBDAS = np.logspace(-5, 2, 15)
@@ -152,7 +153,7 @@ def main():
     p.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
     p.add_argument("--fit-steps", type=int, default=15000)
     p.add_argument("--test-steps", type=int, default=5000)
-    p.add_argument("--env", default="LRoom-18x18-v0")
+    p.add_argument("--env", default="LRoom-18x18-v0", help="LRoom-Streets-18x18-v0 for the street world")
     args = p.parse_args()
     paths = [x for arg in args.nets for x in sorted(glob.glob(arg))]
 

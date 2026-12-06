@@ -1,6 +1,7 @@
 """Isomap pictures of hidden states (paper settings: 150 neighbours, 2 components, cosine).
 
     .venv/bin/python -W ignore replication/isomap.py out.png "label=path.pkl" "label=path.pkl" ...
+    .venv/bin/python -W ignore replication/isomap.py --env LRoom-Streets-18x18-v0 out.png "label=path.pkl" ...   (street world)
 
 For example (seed 1 of each; this made paper/figs/isomap_room_full.png):
     isomap.py out.png "Untrained=untrained"
@@ -28,6 +29,7 @@ import numpy as np
 import torch
 from sklearn.manifold import Isomap
 
+import streets  # noqa: F401  (registers the street world)
 from prnn.utils.agent import create_agent
 from prnn.utils.env import make_env
 from prnn.utils.predictiveNet import PredictiveNet
@@ -43,6 +45,8 @@ def colours(pos, low, high):
 
 def main():
     args, name = sys.argv[1:], "LRoom-18x18-v0"
+    if args[0] == "--env":
+        name, args = args[1], args[2:]
     out, nets = args[0], [a.split("=", 1) for a in args[1:]]
     torch.manual_seed(SEED)
     random.seed(SEED)
@@ -60,7 +64,7 @@ def main():
     fig, axes = plt.subplots(1, len(nets) + 1, figsize=(4.2 * (len(nets) + 1), 4.4))
     cells = np.unique(state["agent_pos"], axis=0)
     axes[0].scatter(*cells.T, c=colours(cells, low, high), s=110, marker="s")
-    axes[0].set_title("The room (colour key)")
+    axes[0].set_title(("The street grid" if "Streets" in name else "The room") + " (colour key)")
     axes[0].invert_yaxis()
     for ax, (label, path) in zip(axes[1:], nets):
         if path == "untrained":
