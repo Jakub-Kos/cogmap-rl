@@ -6,6 +6,7 @@ Our first reinforcement learning (RL) agent did not show such a map, and we coul
 So we first follow Levenstein et al., who show that a recurrent network trained only to predict its observations gets a map-like memory in a small room.
 We reproduce their result with their code, and add two controls they do not have: the raw observation without a network, and decoding at places left out of the fit.
 The network that predicts masked observations carries a map that works at left-out places (error 0.7 squares against 7 for the raw view); the next-step network is weaker (1.2 squares).
-\TODO{what we do next and find: our own LSTM, streets, our observation, a piece of Copenhagen, the whole city}
+With our own LSTM instead of their network the result is the same (0.5--0.6 squares).
+\TODO{what we find next: streets, our observation, a piece of Copenhagen, the whole city}
 \TODO{one sentence on the RL agent (DRQN, goals) and whether the map survives}
 \end{abstract}

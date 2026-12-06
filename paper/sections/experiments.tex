@@ -1,4 +1,12 @@
 \section{Experiments}
+% placed here, at the start of the section, so it lands at the top of the next page and not alone on the last one
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{figs/isomap_room_full.png}
+  \caption{Isomap of the hidden states in the room: the colour key, an untrained network, their masked network, their next-step network and our LSTM (masked), seed 1.
+  Each embedding is only defined up to rotation and mirroring.}
+  \label{fig:isomaproom}
+\end{figure*}
 \subsection{Replication in their room}
 Masked and next-step, three seeds each, 80{,}000 sequences of 600 steps.
 The runs took about 24 hours each on a PC with 12 cores (CPU only, six runs at the same time, one thread each).
@@ -19,24 +27,45 @@ At places left out of the fit the masked network is clearly better:
 \midrule
 masked & .66--.70 & 0.15--0.16 & 0.72--0.76 \\
 next-step & .32--.37 & 0.03--0.04 & 1.22--1.27 \\
+masked, our LSTM & .77--.78 & 0.22--0.31 & 0.51--0.63 \\
 masked, untrained & .11--.13 & 6.3--7.3 & 7.1 \\
 next-step, untrained & .03--.06 & 3.1--3.6 & \\
+LSTM, untrained & & & 7.9 \\
 raw view & $-.18$ & 5.5 & 7.4 \\
 constant guess & & & 8.9 \\
 \bottomrule
 \end{tabular}
 \caption{Their room at 80{,}000 sequences. Range over three seeds. Error in squares (city-block for their decoder, ``Decoder'';
-mean error of a ridge regression at left-out places). The untrained and raw-view rows are the same for all seeds.}
+mean error of a ridge regression at left-out places). The untrained and raw-view rows are the same for all seeds.
+``Our LSTM'' is the masked task with our LSTM cell (256 units) instead of their cell (500 units).}
 \label{tab:step1}
 \end{table}
 Next-step does not fail completely: its sRSA is about a third, much more than the untrained network.
 The masked sRSA peaks early (0.78--0.81 after 20{,}000--36{,}000 sequences) and slides to about 0.68, while its error keeps falling.
 \TODO{figure: learning curves for both variants}
-\TODO{figure: Isomap picture of the hidden states}
+Figure~\ref{fig:isomaproom} shows an Isomap of the hidden states (seed 1, one walk for all panels, each point is one time step coloured by where the agent was).
+The untrained network is a blob.
+The trained masked network and the LSTM draw a ring with the colours in order, like the edge of the room, so the room is recognisable.
+The next-step network also has structure but it is broken into pieces.
+This is only a picture, so we rely on the numbers above and not on it.
 \TODO{spatial units: about 290 of 500 for masked, 170--180 for next-step}
 
-\subsection{Our LSTM, streets, our observation}
-\TODO{results of the next steps}
+\subsection{Our LSTM}
+We repeated the masked task with our LSTM cell (256 units) in the same room, with the same walks, settings and measures, three seeds, 80{,}000 sequences.
+These runs took about 40 hours each on the same PC.
+The last rows of Table~\ref{tab:step1} show the result.
+The LSTM builds the map as well as their network, and at left-out places it is a bit better:
+sRSA 0.77--0.78 against 0.66--0.70, and 0.51--0.63 squares against 0.72--0.76, with the untrained LSTM at 7.9 and the raw view at 7.4.
+Of its 256 units, 221--224 are spatial (more than half of the variance explained by position), against 285--299 of 500 for theirs.
+Their own decoder gives a slightly worse error for the LSTM (0.22--0.31 against 0.15--0.16), the one place where it does not match.
+The sRSA peaks at 0.81--0.83 after about 8{,}000--20{,}000 sequences and slides to about 0.77, like for their network.
+The Isomap (Figure~\ref{fig:isomaproom}, last panel) is a ring with the colours in order.
+So the map does not depend on their particular cell, and we can use an LSTM in the next steps.
+\TODO{smaller LSTMs (we did not try them)}
+\TODO{a learning-curve figure for the LSTM, and the reason for the worse error with their decoder}
+
+\subsection{Streets and our observation}
+\TODO{the street grid, then our own observation instead of pixels}
 
 \subsection{Copenhagen}
 \TODO{a piece of the city, then the whole city}

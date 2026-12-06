@@ -30,5 +30,11 @@ We chose the mean and not the median error after seeing short runs; the median i
 \TODO{the same measures in metres for the street and city worlds; Isomap pictures (a picture only, not a measure)}
 
 \subsection{Our changes}
-\TODO{our LSTM cell instead of theirs (256 units), the street grid, our observation, the city cut-out and the whole city}
+\paragraph{Our LSTM cell.}
+We replace their recurrent cell by a standard LSTM with 256 units and change nothing else:
+the masking, noise, dropout, truncation, read-out, loss and measures stay theirs, and their files are not edited (the cell is added from our own code).
+The cell has no layer norm, tanh activations, no special bias for the forget gate, and its weights start as in their code with zero biases.
+We train with their option that switches off the identity they add to the recurrent weights, their internal noise goes inside the tanh of the candidate, and everything is measured on the hidden state $h$, not on the cell state.
+We checked that, with the same weights and no noise, the cell inside their time loop gives the same output as \texttt{torch.nn.LSTM}.
+\TODO{the street grid, our observation, the city cut-out and the whole city}
 \TODO{the RL agent: DRQN, prediction as an extra loss, hindsight experience replay, novelty reward, SLAM baseline}
