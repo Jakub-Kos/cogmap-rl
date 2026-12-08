@@ -44,8 +44,18 @@ two controls: the raw observation without a network, and the same network untrai
     3.3 to 5.3. The raw view, the untrained networks and the constant guess are all at about 10.
   - Weaker and later than in the room: masked sRSA peaks at 0.65 to 0.70 and forms after 20,000 to 28,000 sequences
     (under 8,000 in the room). Errors in squares are not comparable with the room's, the number of free squares differs.
-- [ ] **4. Our observation instead of pixels.** Heading, exits, landmarks in sight, like in our Copenhagen environment.
+- [x] **4. Our observation instead of pixels.** Heading, exits, landmarks in sight, like in our Copenhagen environment.
   Does it still work with the kind of input we will use in the city?
+  - Yes, and the map is sharper. Same street grid, but a 35-value observation (heading, 12 exit flags, distance to the
+    nearest junction, three landmarks with bearing and near or far) and our LSTM (256 units) on their network code
+    (`replication/streets_export.py`, `city_train.py`, `run_streets_coarse.sh`). Masked and next-step, 3 seeds each,
+    40,000 sequences.
+  - Ran on the Fedora PC, six runs at the same time with 2 threads each, 8 December 2026, about 7.4 hours.
+  - Masked: sRSA 0.83 to 0.85, error at left-out places 15 to 16 m (about 0.4 squares). Next-step: sRSA 0.71 to 0.75,
+    23 to 24 m. The raw observation is at 144 m and the constant guess at 248 m, so both build a map.
+  - Two things changed at once, the observation and the way the agent moves (any exit, turning back less likely), so we
+    cannot say how much of the sharper map comes from which. Errors are in metres (36 m per square), not comparable
+    with step 3.
 - [ ] **5. Copenhagen.** First a small piece of the real street graph, then the whole city (2012 nodes).
   Does it survive the real map and the size?
 - [ ] **6. Back to RL.** The agent navigates to goals (DRQN) and we add the prediction task as an extra loss.
