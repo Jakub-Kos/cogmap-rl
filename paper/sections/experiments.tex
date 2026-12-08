@@ -112,7 +112,45 @@ Again this is only a picture and the numbers carry the claim.
 \TODO{learning curves for the street runs, and a reason why next-step fails here but not in the room}
 
 \subsection{Our observation}
-\TODO{our own observation (heading, exits, landmarks) instead of pixels}
+% the wide Isomap is placed here, before the text, so that it lands at the top of the next page
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figs/isomap_3b.png}
+  \caption{Isomap of the hidden states in the street grid with our observation (seed 1, one walk for all panels). Here every embedding is rotated and mirrored to fit the real map,
+  which was not done for the earlier figures. The numbers under the titles are from the training logs.}
+  \label{fig:isomapobs}
+\end{figure*}
+Masked and next-step on the street grid with our observation and our LSTM (256 units), three seeds each, 40{,}000 sequences, with their network code (Table~\ref{tab:obs}).
+The six runs took about 7.4 hours in total, running at the same time with two threads each.
+The raw observation already contains much information about the position (sRSA 0.45, error 144\,m, constant guess 248\,m), so we compare with it and not with zero.
+Both variants build a map far better than the raw observation, and both are above it after only 2{,}000 sequences.
+The masked network reaches sRSA 0.83--0.85 and an error of 15--16\,m at left-out places, about 0.4 squares, ten times below the raw observation.
+The next-step network reaches 0.71--0.75 and 23--24\,m.
+So masking still helps: the sRSA is about 0.1 higher and the error about a third lower, while at fitted places both are equal (about 10\,m).
+The masked sRSA peaks at 0.86--0.87 after 6{,}000--8{,}000 sequences and slides slowly to 0.83--0.85, like in the room.
+The map is also much sharper than in the street grid with pixels, where the error at left-out places was 1.2--2.2 squares (43--80\,m).
+We cannot say how much of this comes from the observation and how much from the new way of moving, because both changed at the same time,
+and the raw observation is itself much stronger here (about 4 squares of error against 10 for the pixel view).
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+ & sRSA & Left-out & Fitted \\
+\midrule
+masked & .83--.85 & 14.9--16.3 & 9.2--9.9 \\
+next-step & .71--.75 & 22.7--24.1 & 9.6--10.6 \\
+masked, untrained & .06 & 160 & 154 \\
+raw observation & .45 & 144 & 132 \\
+constant guess & & 248 & \\
+\bottomrule
+\end{tabular}
+\caption{The street grid with our observation at 40{,}000 sequences. Range over three seeds. Mean error of a ridge regression in metres at places left out of the fit and at fitted places (36\,m per square).}
+\label{tab:obs}
+\end{table}
+The Isomap of seed 1 (Figure~\ref{fig:isomapobs}) shows the street grid in both trained networks: an outer ring with ordered colours and, in the masked network, also parts of the inner streets.
+The next-step picture is a ring with fewer inner points.
+Even the untrained next-step network already has a rough order of the colours (sRSA 0.44), because it sees the whole observation at every step; the untrained masked network is a blob.
+\TODO{learning curves for these runs, and a test that separates the observation from the way of moving, for example a shorter landmark range}
 
 \subsection{Copenhagen}
 \TODO{a piece of the city, then the whole city}

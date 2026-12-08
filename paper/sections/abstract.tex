@@ -8,6 +8,7 @@ We reproduce their result with their code, and add two controls they do not have
 The network that predicts masked observations carries a map that works at left-out places (error 0.7 squares against 7 for the raw view); the next-step network is weaker (1.2 squares).
 With our own LSTM instead of their network the result is the same (0.5--0.6 squares).
 In a grid of streets the masked network still builds a map that works at left-out places (1.2--2.2 squares against about 10), but the next-step network almost does not (sRSA about 0.05).
-\TODO{what we find next: our observation, a piece of Copenhagen, the whole city}
+With our own kind of observation (features instead of pixels) both variants build a much sharper map (error at left-out places 15--16\,m and 23--24\,m, against 144\,m for the raw features), and masking still helps.
+\TODO{what we find next: a piece of Copenhagen, the whole city}
 \TODO{one sentence on the RL agent (DRQN, goals) and whether the map survives}
 \end{abstract}

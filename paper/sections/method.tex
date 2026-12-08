@@ -42,5 +42,14 @@ The streets are one square wide at $x$ and $y = 1, 6, 11, 16$ and the nine 4$\ti
 The coloured floor shapes are in the same places and are only visible where they fall on a street, the agent still sees through walls as in their room, and the actions and their probabilities are the same.
 The same network, training and measures are used.
 It is a harder world than just a different shape: the agent moves in 28\% of the steps (43\% in the room), a single view identifies the place less often, and a 600-step sequence covers 47\% of the squares (61\%).
-\TODO{our observation, the city cut-out and the whole city}
+\paragraph{Our observation.}
+On the same street grid we replace the pixel view by 35 numbers that all are 0 or 1, the kind of input of our Copenhagen environment:
+the heading (4 directions), 12 flags for which exit sectors have a street, the distance to the nearest junction (near or far, cut at the median),
+and for each of the three coloured shapes whether it is within 6 squares, its bearing relative to the heading (4 directions) and whether it is near or far.
+We leave out what a grid has nothing for (road type, bridge, traffic light, lanes, building density, green, water) and the goal.
+The agent now moves from square to square through any exit, and turning back is 10 times less likely, as in the city; the action input is the chosen exit and the heading.
+So two things change at once, the observation and the way of moving.
+Positions are in metres, 36\,m per square, so the 100\,m blocks of the left-out test are about 3$\times$3 squares.
+The observation is more informative than the pixel view: a landmark is in sight in 85\% of the states, and 45\% of the states have an observation that fits one square only.
+\TODO{our own network code for this world in one sentence (city\_train), the city cut-out and the whole city}
 \TODO{the RL agent: DRQN, prediction as an extra loss, hindsight experience replay, novelty reward, SLAM baseline}
