@@ -64,8 +64,55 @@ So the map does not depend on their particular cell, and we can use an LSTM in t
 \TODO{smaller LSTMs (we did not try them)}
 \TODO{a learning-curve figure for the LSTM, and the reason for the worse error with their decoder}
 
-\subsection{Streets and our observation}
-\TODO{the street grid, then our own observation instead of pixels}
+\subsection{The street grid}
+% the wide Isomap is placed here, before the text, so that it lands at the top of the next page
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figs/isomap_streets.png}
+  \caption{Isomap of the hidden states in the street world: the colour key, an untrained network, the masked network and the next-step network, seed 1.}
+  \label{fig:isomapstreets}
+\end{figure*}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figs/streets_layout.png}
+  \caption{Their room and our street grid (the agent is the red triangle). The titles use our old stage names.}
+  \label{fig:streetlayout}
+\end{figure}
+Masked and next-step with their network, three seeds each, 80{,}000 sequences, in the street world.
+The six runs took about 41--42 hours each (the three LSTM runs were running at the same time on the same PC).
+Table~\ref{tab:streets} shows the end of training.
+Errors are in squares but cannot be compared with the room, because the number of free squares differs.
+The masked network still builds a map: its sRSA is 0.56--0.61 and its error at left-out places is 1.2--2.2 squares, while the raw view, the untrained networks and the constant guess are all at about 10.
+It is weaker and slower than in the room: the sRSA peaks at 0.65--0.70 and forms after 20{,}000--28{,}000 sequences, against under 8{,}000 in the room.
+The next-step network almost does not form a map in the streets: its sRSA is about 0.05.
+Their own decoder still reads its position almost perfectly (error 0.01--0.10), so this decoder says little about whether there is a map.
+At left-out places the next-step network is clearly worse than the masked one (3.3--5.3 squares against 1.2--2.2), though still far below the baselines.
+So the street world separates the two tasks more than the room did.
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+ & sRSA & Decoder & Left-out \\
+\midrule
+masked & .56--.61 & 0.05--0.65 & 1.23--2.23 \\
+next-step & $-.01$--.10 & 0.01--0.10 & 3.26--5.26 \\
+raw view & $-.10$ & 6.5--7.7 & 10.5 \\
+masked, untrained & & & 10.0 \\
+LSTM, untrained & & & 10.5 \\
+constant guess & & & 10.5 \\
+\bottomrule
+\end{tabular}
+\caption{The street grid at 80{,}000 sequences. Range over three seeds. Error in squares (their decoder, and a ridge regression at left-out places). The raw-view sRSA is from one walk.}
+\label{tab:streets}
+\end{table}
+Figure~\ref{fig:isomapstreets} shows the Isomap of seed 1, which is the weakest masked seed.
+The untrained network is a blob and the next-step network is a tangle without a clear order.
+The masked network is grouped by region with a rough order of the colours, but it is not a clean picture of the grid.
+Again this is only a picture and the numbers carry the claim.
+\TODO{learning curves for the street runs, and a reason why next-step fails here but not in the room}
+
+\subsection{Our observation}
+\TODO{our own observation (heading, exits, landmarks) instead of pixels}
 
 \subsection{Copenhagen}
 \TODO{a piece of the city, then the whole city}
