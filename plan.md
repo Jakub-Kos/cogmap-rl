@@ -33,8 +33,17 @@ two controls: the raw observation without a network, and the same network untrai
   - So the LSTM builds the map and it works at left-out places at least as well as their network. Their own decoder
     gives a slightly worse error (0.2 to 0.3 against 0.15).
   - Not done: smaller LSTMs.
-- [ ] **3. Streets instead of a room.** Replace the open room by a small grid of streets and blocks, where moving is only
+- [x] **3. Streets instead of a room.** Replace the open room by a small grid of streets and blocks, where moving is only
   along streets. Does the map still form?
+  - Yes for the masked task, no for next-step. Their code and network unchanged, only the world is ours
+    (`replication/streets.py`: streets one square wide, walls in the nine blocks between them, same shapes, view and
+    actions). Masked and next-step, 3 seeds each, 80,000 sequences (`replication/run_streets.sh`).
+  - Ran on the Fedora PC, all six started together on 7 December 2026 at 00:27 and finished on 8 December between 17:49
+    and 18:14: about 41 to 42 hours per run, while the three LSTM runs of step 2 were still running.
+  - Masked: sRSA 0.56 to 0.61, error at left-out places 1.2 to 2.2 squares. Next-step: sRSA about 0.05, left-out error
+    3.3 to 5.3. The raw view, the untrained networks and the constant guess are all at about 10.
+  - Weaker and later than in the room: masked sRSA peaks at 0.65 to 0.70 and forms after 20,000 to 28,000 sequences
+    (under 8,000 in the room). Errors in squares are not comparable with the room's, the number of free squares differs.
 - [ ] **4. Our observation instead of pixels.** Heading, exits, landmarks in sight, like in our Copenhagen environment.
   Does it still work with the kind of input we will use in the city?
 - [ ] **5. Copenhagen.** First a small piece of the real street graph, then the whole city (2012 nodes).
