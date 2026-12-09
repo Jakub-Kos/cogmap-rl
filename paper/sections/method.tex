@@ -51,5 +51,13 @@ The agent now moves from square to square through any exit, and turning back is 
 So two things change at once, the observation and the way of moving.
 Positions are in metres, 36\,m per square, so the 100\,m blocks of the left-out test are about 3$\times$3 squares.
 The observation is more informative than the pixel view: a landmark is in sight in 85\% of the states, and 45\% of the states have an observation that fits one square only.
-\TODO{our own network code for this world in one sentence (city\_train), the city cut-out and the whole city}
+\paragraph{Copenhagen.}
+We train on the graph of our city environment, with its own observation made coarser in the same way (heading, exits, street and surroundings features, landmarks in sight, 90 values, no goal).
+We use two worlds: a cut-out of the real street graph, the largest connected piece within 400\,m of the centre (258 nodes, 80 junctions, 592 states, where a state is a node and the neighbour the agent came from),
+and the whole city (2012 nodes, 4800 states).
+In the cut-out the observation fits one node only in 70\% of the states, in the whole city in 47\%.
+Training code, network, task and measures are the same as for the street grid with our observation.
+Both the cut-out and the whole city are exported once to a file of states, moves and observations, so no environment is simulated while training.
+The measures use one fixed walk of 15{,}000 steps to fit and one of 5{,}000 to test, and errors are in metres at left-out 100\,m blocks.
+A walk of 15{,}000 steps visits only about half of the nodes of the whole city, so its errors are for the part that was visited.
 \TODO{the RL agent: DRQN, prediction as an extra loss, hindsight experience replay, novelty reward, SLAM baseline}

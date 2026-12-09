@@ -153,7 +153,92 @@ Even the untrained next-step network already has a rough order of the colours (s
 \TODO{learning curves for these runs, and a test that separates the observation from the way of moving, for example a shorter landmark range}
 
 \subsection{Copenhagen}
-\TODO{a piece of the city, then the whole city}
+% the wide Isomaps are placed here, before the text, so that they land at the top of the next page
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figs/isomap_3c.png}
+  \caption{Isomap of the hidden states on the cut-out of Copenhagen (258 nodes, seed 1, one walk for all panels, rigidly fitted to the map).
+  The title of the map panel in the picture says 198 nodes; the cut-out has 258. The numbers under the titles are from the training logs.}
+  \label{fig:isomapcut}
+\end{figure*}
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figs/isomap_3d.png}
+  \caption{Isomap of the hidden states on the whole city (2012 nodes, seed 1, one walk for all panels, rigidly fitted to the map).}
+  \label{fig:isomapcity}
+\end{figure*}
+\paragraph{A piece of the city.}
+Masked and next-step on the cut-out, three seeds each, 40{,}000 sequences (Table~\ref{tab:cut}); the six runs took about 12 hours at the same time.
+Both variants build a map far better than the raw observation, which already carries some position (sRSA 0.47, 109\,m, constant guess 253\,m):
+the error at left-out places is about four times lower.
+Masked prediction is better, as in every step before: sRSA 0.88--0.90 against 0.78--0.81, much more than the spread between seeds (about 0.02),
+and an error of 26\,m against 29\,m.
+The error difference is small (both are about one street square, 36\,m, from the truth) and at fitted places both are at 18--20\,m.
+An early look (one seed, 8{,}000 sequences, a slightly smaller cut-out) had suggested the opposite order, with next-step at 25\,m and masked at 50\,m.
+That was only the slow start of masked training: at 4{,}000 sequences masked was still at 70\,m and next-step at 33\,m, and masked caught up at about 14{,}000.
+Next-step peaks early (sRSA 0.83 after 8{,}000 sequences) and then drifts to 0.79 while its loss falls to 0.0009; it predicts the next observation almost perfectly and learns nothing more about position.
+The masked sRSA stays at about 0.90 from 16{,}000 sequences on.
+The Isomap of seed 1 (Figure~\ref{fig:isomapcut}) shows the area in both trained networks: the colours run from blue in the west to red in the south-east and yellow-green in the north, and the shape of the map is recognisable.
+Masked is a little tidier in the south and west, next-step more spread out.
+The raw observation is a few loose clusters, and the untrained next-step network already has a rough order (sRSA 0.55).
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+ & sRSA & Left-out & Fitted \\
+\midrule
+masked, seed 1 & .90 & 25.5 & 18.2 \\
+masked, seed 2 & .88 & 25.8 & 18.2 \\
+masked, seed 3 & .89 & 26.8 & 20.0 \\
+next-step, seed 1 & .79 & 28.8 & 19.1 \\
+next-step, seed 2 & .78 & 29.0 & 18.5 \\
+next-step, seed 3 & .81 & 29.2 & 18.6 \\
+masked, untrained & .09 & 169 & 164 \\
+next-step, untrained & .53 & 100 & 86 \\
+raw observation & .47 & 109 & 90 \\
+constant guess & & 253 & \\
+\bottomrule
+\end{tabular}
+\caption{The cut-out of Copenhagen (258 nodes) at 40{,}000 sequences. Mean error of a ridge regression in metres at places left out of the fit and at fitted places.}
+\label{tab:cut}
+\end{table}
+\paragraph{The whole city.}
+On the whole city we trained three seeds of each variant for 100{,}000 sequences, about 22 hours each (Table~\ref{tab:city}).
+Here the raw observation carries almost no position (sRSA $-0.01$, 708\,m, constant guess 814\,m), so any map is the network's own.
+Both variants form one: the error at left-out places is 110--197\,m, five to seven times below the raw observation and about three to five street nodes.
+It is clearly weaker than in the cut-out (26--29\,m, sRSA 0.78--0.90 there against 0.17--0.29 here).
+In the whole city we cannot name a winner.
+Masked has the lower error on average (129\,m against 165\,m), next-step the higher sRSA (0.285 against 0.22), and the ranges of the seeds overlap
+(masked 110--153\,m, next-step 148--197\,m; masked seed~3 is the weakest on sRSA, at 0.165).
+Both curves are flat for the last 30{,}000--40{,}000 sequences while the loss keeps falling, so more training of the same kind would not help.
+Masked is slower and less steady: at 8{,}000 sequences it is at 543\,m against 252\,m for next-step, and one run has single checkpoints where the error jumps (for example 434\,m at 42{,}000 sequences) and recovers by the next one.
+We report final values.
+The Isomap (Figure~\ref{fig:isomapcity}) shows what this weaker map looks like.
+Both trained networks arrange the regions of the city in the right order, blue in the south-west, red in the south-east, yellow and brown in the north and east,
+but it is regional and not a street map: the streets are not visible and some regions are dense clumps.
+The two variants look alike, and the raw observation and the untrained networks show no order.
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+ & sRSA & Left-out & Fitted \\
+\midrule
+masked, seed 1 & .25 & 152.6 & 138.8 \\
+masked, seed 2 & .24 & 109.9 & 104.0 \\
+masked, seed 3 & .17 & 123.2 & 115.2 \\
+next-step, seed 1 & .29 & 150.3 & 138.2 \\
+next-step, seed 2 & .28 & 148.3 & 135.2 \\
+next-step, seed 3 & .28 & 197.4 & 177.7 \\
+masked, untrained & .00 & 757 & 745 \\
+next-step, untrained & .01 & 672 & 650 \\
+raw observation & $-.01$ & 708 & 683 \\
+constant guess & & 814 & \\
+\bottomrule
+\end{tabular}
+\caption{The whole city (2012 nodes) at 100{,}000 sequences. Mean error in metres at left-out places and at fitted places. The untrained values are step 0 of one seed each. The evaluation walk visits about half of the nodes.}
+\label{tab:city}
+\end{table}
+\TODO{learning curves for the city runs; what limits the whole city (sequence length, observation, network size)}
 
 \subsection{RL agent}
 \TODO{DRQN with and without the prediction loss; success rate, path length, decoding error; several seeds}
