@@ -56,8 +56,23 @@ two controls: the raw observation without a network, and the same network untrai
   - Two things changed at once, the observation and the way the agent moves (any exit, turning back less likely), so we
     cannot say how much of the sharper map comes from which. Errors are in metres (36 m per square), not comparable
     with step 3.
-- [ ] **5. Copenhagen.** First a small piece of the real street graph, then the whole city (2012 nodes).
+- [x] **5. Copenhagen.** First a small piece of the real street graph, then the whole city (2012 nodes).
   Does it survive the real map and the size?
+  - Yes for the piece, weaker for the whole city. Same code and network as step 4, with the coarse observation of our
+    city environment (90 values, `src/cogmap/env/coarse.py`) and worlds exported by `replication/city_export.py`
+    (`city_train.py`, `run_city.sh`). Masked and next-step, 3 seeds each.
+  - **Piece (258 nodes, radius 400 m), 40,000 sequences:** masked sRSA 0.88 to 0.90 and left-out error 26 m, next-step
+    0.78 to 0.81 and 29 m, raw observation 0.47 and 109 m, constant guess 253 m. Masked is better by sRSA (about 0.1),
+    only slightly by error (3 m). An early look at 8,000 sequences had next-step ahead, which was only masked's slow
+    start. Ran on the Fedora PC, six runs at the same time, 2 threads each, 8 to 9 December 2026, about 12 hours.
+  - **Whole city (2012 nodes), 100,000 sequences:** masked sRSA 0.17 to 0.25 and left-out error 110 to 153 m, next-step
+    0.28 to 0.29 and 148 to 197 m, raw observation -0.01 and 708 m, constant guess 814 m. A map forms (5 to 7 times
+    below the raw observation) but weaker, and there is no clear winner (masked lower error on average, next-step
+    higher sRSA, ranges overlap). Both curves are flat for the last 30,000 to 40,000 sequences. Same machine, 8 to 9
+    December 2026, about 22 hours per run.
+  - Isomap (seed 1): the cut-out shows the shape of the area with the colour order; the whole city only the regions in
+    the right order, not the streets. The evaluation walk visits about half of the 2012 nodes, so the left-out error
+    is on the visited part.
 - [ ] **6. Back to RL.** The agent navigates to goals (DRQN) and we add the prediction task as an extra loss.
   Is the map still there when the agent has a goal and chooses its own actions?
 
