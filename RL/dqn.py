@@ -3,10 +3,12 @@ import torch
 import torch.nn as nn
 from cogmap.env import CityNavEnv
 from cogmap.env import render
+import torch.nn.functional as F
+from cogmap.env.city import bearing
 import torch.optim as optim
 import argparse
 import sys
-from DQNNetwork import DQNNetwork, copy_target, soft_update, DRQNNetwork
+from DQNNetwork import copy_target, soft_update, DRQNNetwork, RNDModule, RunningMeanStd
 from helper import episode_reward_plot, monitorize_learning
 import numpy as np
 from ReplayBuffer import EpisodeReplayBuffer
@@ -14,11 +16,12 @@ import math
 import os, pickle, re, glob, random
 import networkx as nx
 from pathlib import Path
+import pandas as pd
 
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 print("cuda:0" if torch.cuda.is_available() else "cpu")
 
-
+PROBE_LEVELS = {"near": 0.0, "mid_near": 0.25, "mid": 0.5, "mid_far": 0.75, "far": 1.0}
 def epsilon_by_timestep(timestep, start=1.0, end=0.05, decay=50000):
     """Exponential decay from `start` to `end`. `decay` is the time constant in env steps."""
     return end + (start - end) * math.exp(-timestep / decay)
@@ -27,7 +30,8 @@ def epsilon_by_timestep(timestep, start=1.0, end=0.05, decay=50000):
 class DRQN:
     """The DRQN method."""
 
-    def __init__(self, env, seq_len=32, burn_in=16, hid=64, replay_size=500, batch_size=32, gamma=0.99, lr=5e-4, tau=1e-3, curriculum = True, her_k=0):
+    def __init__(self, env, seq_len=32, burn_in=16, hid=64, replay_size=500, batch_size=32, gamma=0.99, lr=5e-4, tau=1e-3, curriculum = True, her_k=0,
+                 rnd_coef=0.0, rnd_lr=5e-4, rnd_anneal_steps=None,  aux_coef=0.0, testing=False):
         """ Initializes the DQN method.
         
         Parameters
@@ -45,6 +49,11 @@ class DRQN:
         lr: float
             Adam optimizer learning rate.        
         """
+        
+        self.testing = testing
+        self.rnd_coef = rnd_coef                  # 0 = off
+        self.rnd_anneal_steps = rnd_anneal_steps  # bonus decays linearly to 0 over these env steps
+        self.last_rnd_bonus = 0.0                 # diagnostic
         self.her_k = her_k          # 0 = HER off; k > 0 = relabeled episodes per real episode
         self.her_episodes = 0       # counter, to check that HER is really producing data
         # Curriculum
@@ -65,6 +74,7 @@ class DRQN:
             (1, 40,   450),
             (1, None, 1200), 
             (1, None, 600),    # up to 65 hops
+            (4, None, 400),    # up to 65 hops
         ]
         self.stage = 0
         self.total_steps = 1
@@ -81,12 +91,25 @@ class DRQN:
         self.tau = tau
         self.hidden = None
 
+        self.aux_coef = aux_coef                                  # 0 = off
+        # The goal one-hot is excluded: it is constant within an episode, so predicting it is trivial
+        self.aux_dim = self.obs_dim - self.env.L if aux_coef > 0 else 0
+        self.last_aux_loss = 0.0
+        self.last_copy_err = 0.0
+
         self.replay_buffer = EpisodeReplayBuffer(replay_size, seq_len, burn_in)
 
-        self.dqn_net = DRQNNetwork(self.obs_dim, self.act_dim, hid=hid).to(device)
-
-        self.dqn_target_net = DRQNNetwork(self.obs_dim, self.act_dim, hid=hid).to(device)
+        self.dqn_net = DRQNNetwork(self.obs_dim, self.act_dim, hid=hid, aux_dim=self.aux_dim).to(device)
+        self.dqn_target_net = DRQNNetwork(self.obs_dim, self.act_dim, hid=hid, aux_dim=self.aux_dim).to(device)
         copy_target(self.dqn_target_net, self.dqn_net)
+
+        if rnd_coef > 0:
+            # The goal one-hot is excluded: otherwise every new goal would look "novel"
+            self.rnd_in = self.obs_dim - self.env.L
+            self.rnd = RNDModule(self.rnd_in).to(device)
+            self.rnd_opt = optim.Adam(self.rnd.predictor.parameters(), lr=rnd_lr)
+            self.rnd_obs_rms = RunningMeanStd((self.rnd_in,)) #Used to normalize the inputs
+            self.rnd_err_rms = RunningMeanStd(()) #Normalize the intrinsic reward
 
         start = self.env.obs_layout["heading"]
         self.exit_slice = slice(start, start + self.act_dim)     # valid-action flags inside the obs
@@ -96,6 +119,117 @@ class DRQN:
         self.epoch = 0
         self.all_rewards = []
         self.stage_successes = []
+
+    def make_probe_starts(self, n=100, levels=PROBE_LEVELS, seed=5000, min_hops=3):
+        """n start states (node + heading), each with one goal per difficulty level.
+        Deterministic given (env, seed): every model gets exactly the same starts."""
+        env = self.env
+        rng = np.random.default_rng(seed)
+        hop_tab = np.stack([env._hops_from(lm.node) for lm in env.city.landmarks])   # (L, n_nodes)
+        starts = []
+        for s in rng.permutation(env.city.n):
+            s = int(s)
+            dists = hop_tab[:, s]
+            valid = np.flatnonzero(dists >= min_hops)
+            if len(valid) < len(levels) or len(env.city.adj[s]) == 0:
+                continue
+            order = valid[np.argsort(dists[valid], kind="stable")]      # landmarks sorted by distance
+            goals = {name: int(order[round(q * (len(order) - 1))]) for name, q in levels.items()}
+            nb = env.city.adj[s]
+            v = nb[int(rng.integers(len(nb)))]
+            heading = bearing(env.city.xy[v], env.city.xy[s])
+            starts.append((s, heading, goals))
+            if len(starts) == n:
+                break
+        if len(starts) < n:
+            print(f"[probe] warning: only {len(starts)} valid starts (asked for {n})")
+        return starts
+
+    def set_episode(self, start, heading, goal, max_steps):
+        """Same effect as env.reset, but with a chosen start node, heading and goal."""
+        env = self.env
+        env.reset()
+        env.goal = goal
+        env.goal_node = env.city.landmarks[goal].node
+        env.node, env.heading = start, heading
+        env.t, env.max_steps = 0, max_steps
+        env.path = [start]
+        env.shortest = int(env._hops_from(env.goal_node)[start])
+        self.reset_hidden()
+        return env._obs(), {"desired_goal": goal, "shortest_path": env.shortest}
+
+    def collect_probe_data(self, out_path, levels=PROBE_LEVELS, n_episodes=100, seed=5000,
+                        epsilon=0.0, save_c=False, save_input=False, max_steps=600):
+        """One row per env step: position (current and previous) + LSTM output.
+        out_path ending in .parquet -> parquet (needs pyarrow); anything else -> CSV."""
+        starts = self.make_probe_starts(n_episodes, levels, seed)
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+
+        meta, outs, cs, ins = [], [], [], []
+
+        for name in levels:
+            for ep, (start, heading, goals) in enumerate(starts):
+                obs, info = self.set_episode(start, heading, goals[name], max_steps)
+                goal, shortest = info["desired_goal"], info["shortest_path"]
+                prev_node, prev_x, prev_y = np.nan, np.nan, np.nan      # NaN at step 0
+                step, done = 0, False
+
+                while not done:
+                    node = int(self.env.node)
+                    x, y = self.env.position
+
+                    state = np.asarray(obs, dtype=np.float32)
+                    valid = state[self.exit_slice] > 0.5
+                    with torch.no_grad():
+                        s = torch.as_tensor(state, device=device).view(1, 1, -1)
+                        z = F.relu(self.dqn_net.fc1(s))                         # LSTM input
+                        out, self.hidden = self.dqn_net.lstm(z, self.hidden)    # LSTM output
+                        q = self.dqn_net.Q(out).view(-1).cpu().numpy()
+
+                    if np.random.random() <= epsilon:
+                        action = int(np.random.choice(np.flatnonzero(valid)))
+                    else:
+                        q[~valid] = -np.inf
+                        action = int(np.argmax(q))
+
+                    obs, _, terminated, truncated, step_info = self.env.step(action)
+                    done = terminated or truncated
+
+                    meta.append({"difficulty": name, "episode": ep, "start_node": start,
+                                "goal": goal, "shortest_path": shortest, "step": step,
+                                "node": node, "x": x, "y": y,
+                                "prev_node": prev_node, "prev_x": prev_x, "prev_y": prev_y,
+                                "action": action, "moved": int(step_info["moved"]),
+                                "success": int(terminated)})
+                    outs.append(out.view(-1).cpu().numpy())
+                    if save_c:
+                        cs.append(self.hidden[1].view(-1).cpu().numpy())
+                    if save_input:
+                        ins.append(z.view(-1).cpu().numpy())
+
+                    prev_node, prev_x, prev_y = node, x, y
+                    step += 1
+            print(f"[probe] {name} done ({len(meta)} rows so far)")
+
+        def block(arrs, prefix):
+            a = np.asarray(arrs, dtype=np.float32)
+            return pd.DataFrame(a, columns=[f"{prefix}{i}" for i in range(a.shape[1])])
+
+        parts = [pd.DataFrame(meta), block(outs, "out")]
+        if save_c:
+            parts.append(block(cs, "c"))
+        if save_input:
+            parts.append(block(ins, "in"))
+        df = pd.concat(parts, axis=1)
+
+        tmp = out_path + ".tmp"
+        if out_path.endswith(".parquet"):
+            df.to_parquet(tmp, index=False)
+        else:
+            df.to_csv(tmp, index=False, float_format="%.4f")
+        os.replace(tmp, out_path)
+        print(f"[probe] written {out_path}: {df.shape[0]} rows x {df.shape[1]} columns")
+        return df
 
     def _ckpt_path(self, ckpt_dir, tag, step):
         # zero-padded so alphabetical order == chronological order
@@ -124,6 +258,10 @@ class DRQN:
             "epoch": self.epoch,
             "all_rewards": self.all_rewards,
             "stage_successes": self.stage_successes,
+            "rnd": self.rnd.state_dict() if self.rnd_coef > 0 else None,
+            "rnd_opt": self.rnd_opt.state_dict() if self.rnd_coef > 0 else None,
+            "rnd_obs_rms": self.rnd_obs_rms.__dict__ if self.rnd_coef > 0 else None,
+            "rnd_err_rms": self.rnd_err_rms.__dict__ if self.rnd_coef > 0 else None,
         }
         tmp = path + ".tmp"
         torch.save(ckpt, tmp)
@@ -155,14 +293,20 @@ class DRQN:
                 path = matches[0]
 
         ckpt = torch.load(path, map_location=device, weights_only=False)
-        self.dqn_net.load_state_dict(ckpt["dqn_net"])
-        self.dqn_target_net.load_state_dict(ckpt["target_net"])
-        self.optimizer_dqn.load_state_dict(ckpt["optimizer"])
+        self.dqn_net.load_state_dict(ckpt["dqn_net"], strict=False)
+        self.dqn_target_net.load_state_dict(ckpt["target_net"], strict=False)
+        if not self.testing:
+            self.optimizer_dqn.load_state_dict(ckpt["optimizer"])
         self.total_steps = ckpt["total_steps"]
         self.stage = ckpt["stage"]
         self.epoch = ckpt["epoch"]
         self.all_rewards = ckpt["all_rewards"]
         self.stage_successes = ckpt["stage_successes"]
+        if self.rnd_coef > 0 and ckpt.get("rnd") is not None:
+            self.rnd.load_state_dict(ckpt["rnd"])
+            self.rnd_opt.load_state_dict(ckpt["rnd_opt"])
+            self.rnd_obs_rms.__dict__.update(ckpt["rnd_obs_rms"])
+            self.rnd_err_rms.__dict__.update(ckpt["rnd_err_rms"])
 
         if load_buffer and os.path.exists(path + ".buffer"):
             with open(path + ".buffer", "rb") as f:
@@ -381,6 +525,37 @@ class DRQN:
  
     #     return loss
 
+    def rnd_bonus(self, next_obs, mask):
+        """Trains the RND predictor on this batch and returns the intrinsic bonus, shape (B, T).
+        next_obs: (B, T, obs_dim) tensor. mask: (B, T), 1 = real step that counts."""
+        x = next_obs[..., :self.rnd_in]
+        valid = mask > 0
+        if not valid.any():
+            return torch.zeros_like(mask)
+
+        # Observation normalization (essential in RND, otherwise the error is dominated by scale)
+        self.rnd_obs_rms.update(x[valid].cpu().numpy())
+        mean = torch.as_tensor(self.rnd_obs_rms.mean, dtype=torch.float32, device=device)
+        std = torch.as_tensor(np.sqrt(self.rnd_obs_rms.var) + 1e-6, dtype=torch.float32, device=device)
+        x = ((x - mean) / std).clamp(-5, 5) # standarization formula
+
+        err = self.rnd(x)                                      # (B, T), gradient flows to the predictor only
+        loss = (err * mask).sum() / mask.sum() #Since err is already the mse and inside rnd we have the target that isn't trained, it is exactly destilation
+        self.rnd_opt.zero_grad()
+        loss.backward()
+        self.rnd_opt.step()
+
+        with torch.no_grad():
+            e = err.detach()
+            self.rnd_err_rms.update(e[valid].cpu().numpy())
+            bonus = e / (np.sqrt(self.rnd_err_rms.var) + 1e-8)  # normalized by the running std of the errors
+            coef = self.rnd_coef
+            if self.rnd_anneal_steps:
+                coef *= max(0.01, 1.0 - self.total_steps / self.rnd_anneal_steps)
+            bonus = coef * bonus
+            self.last_rnd_bonus = float((bonus * mask).sum() / mask.sum())
+        return bonus
+
     def compute_msbe_loss(self):
         """Compute the MSBE loss between self.dqn_net predictions and expected Q-values.
         
@@ -397,10 +572,16 @@ class DRQN:
         action_batch = torch.as_tensor(action_batch, device=device)          # (B, seq_len)
         reward_batch = torch.as_tensor(reward_batch, device=device)          # (B, seq_len)
         terminated_batch = torch.as_tensor(terminated_batch, device=device)  # (B, seq_len)
-        mask_batch = torch.as_tensor(mask_batch, device=device)              # (B, seq_len)
+        mask_batch = torch.as_tensor(mask_batch, device=device)              # (B, seq_len) Tells if counts or not for the loss
 
+        ireward = 0.0
+        if self.rnd_coef > 0:
+            ireward = self.rnd_bonus(obs_batch[:, 1:], mask_batch)    # obs after each action
         # Q-values of the online network for every observation in the sequence
-        all_q_values, _ = self.dqn_net(obs_batch)                            # (B, seq_len + 1, act_dim)
+        if self.aux_coef > 0:
+            all_q_values, _, feat = self.dqn_net(obs_batch, return_x=True)   # feat: (B, seq+1, hid)
+        else:
+            all_q_values, _ = self.dqn_net(obs_batch)
 
         # Q(s_t, a_t): keep the first seq_len steps and pick the Q-value of the action taken
         current_q_values = all_q_values[:, :-1]                              # (B, seq_len, act_dim)
@@ -418,16 +599,31 @@ class DRQN:
             # padding steps are all zeros -> no valid action -> avoid garbage values
             max_next_q = torch.where(valid_next.any(dim=2), max_next_q, torch.zeros_like(max_next_q))
 
-            td_target = reward_batch + self.gamma * max_next_q * (1 - terminated_batch)
+            td_target = reward_batch + ireward + self.gamma * max_next_q * (1 - terminated_batch)
 
         # Masked MSE: padding steps (mask = 0) do not contribute to the loss
         squared_error = (q_taken - td_target) ** 2                           # (B, seq_len)
         loss = (squared_error * mask_batch).sum() / mask_batch.sum()
 
+        # Auxiliary task: predict obs_{t+1} from the LSTM output at t and the action a_t
+        if self.aux_coef > 0:
+            #Output of the lstm is introduced into a fully connected, so is the same as having another output
+            # using the same architecture.
+            pred = self.dqn_net.predict_next(feat[:, :-1], action_batch)          # (B, seq, aux_dim)
+            target_obs = obs_batch[:, 1:, :self.aux_dim]                          # (B, seq, aux_dim)
+            aux_err = ((pred - target_obs) ** 2).mean(-1)                         # (B, seq)
+            aux_loss = (aux_err * mask_batch).sum() / mask_batch.sum()
+            loss = loss + self.aux_coef * aux_loss
+
+            with torch.no_grad():                                                 # diagnostic baseline
+                copy_err = ((obs_batch[:, :-1, :self.aux_dim] - target_obs) ** 2).mean(-1)
+                self.last_copy_err = float((copy_err * mask_batch).sum() / mask_batch.sum())
+            self.last_aux_loss = float(aux_loss)
+
         return loss
     
     def evaluate(self, n_episodes=10, out_dir="figures/eval", min_hops=1, max_hops=None,
-                max_steps=600, seed=1000):
+                max_steps=600, seed=1000, eps=0):
         """Greedy rollout (epsilon=0). Renders each episode against the shortest path."""
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -440,7 +636,7 @@ class DRQN:
             obs, _ = self.reset_env(seed=seed + ep)        # also resets the LSTM hidden state
             done = trunc = False
             while not (done or trunc):
-                action = self.select_action(obs, epsilon=0.02)
+                action = self.select_action(obs, epsilon=eps)
                 obs, _, done, trunc, _ = self.env.step(action)
 
             optimal = nx.shortest_path(graph, self.env.path[0], self.env.goal_node)
@@ -463,6 +659,7 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--resume", action="store_true", help="resume from the latest checkpoint")
+    ap.add_argument("--exp", default="default", help="experiment name (subfolder for checkpoints and figures)")
     ap.add_argument("--step", type=int, default=None, help="resume from this specific version")
     ap.add_argument("--list", action="store_true", help="list available versions and exit")
     ap.add_argument("--radius", type=float, default=900)
@@ -471,6 +668,8 @@ if __name__ == '__main__':
     ap.add_argument("--eval", action="store_true", help="evaluate a checkpoint and render episodes")
     a = ap.parse_args()
 
+    ckpt_dir = os.path.join("checkpoints", a.exp)       # checkpoints/<exp>/
+    fig_dir = os.path.join("figures", a.exp)         # figures/<exp>/
     # Create gym environment
     env = CityNavEnv(radius=a.radius, refresh=a.refresh)
     env.reset(seed=a.seed)
@@ -482,17 +681,19 @@ if __name__ == '__main__':
     worst = max(env._hops_from(lm.node).max() for lm in env.city.landmarks)
     print("Worst-case optimal steps:", worst)
     # Create DQN agent
-    dqn = DRQN(env, hid=256, replay_size=20000, batch_size=64, gamma=0.999, lr=0.0003, tau=0.2, seq_len=16, burn_in=8, her_k=4)
+    dqn = DRQN(env, hid=256, replay_size=20000, batch_size=64, gamma=0.999, lr=0.0003, tau=0.2, seq_len=16, burn_in=8, curriculum=False, her_k=0, 
+               rnd_coef=0, rnd_anneal_steps=600000, aux_coef=0.5)
     if a.eval:
-        dqn.load_checkpoint("checkpoints", "drqn", step=a.step)
-        dqn.evaluate(n_episodes=10, out_dir=f"figures/eval_{dqn.total_steps}")
+        dqn.load_checkpoint(ckpt_dir, "drqn", step=a.step)
+        for eps in (0.0, 0.02, 0.05, 0.1):
+            dqn.evaluate(n_episodes=50, out_dir=f"{fig_dir}/eval_eps{eps}", eps=eps)
         sys.exit()
     if a.list:
-        for step, path in DRQN.list_checkpoints("checkpoints", "drqn"):
+        for step, path in DRQN.list_checkpoints(ckpt_dir, "drqn"):
             print(step, path)
         sys.exit()
 
     if a.resume or a.step is not None:
-        dqn.load_checkpoint("checkpoints", "drqn", step=a.step)   # step=None -> latest
+        dqn.load_checkpoint(ckpt_dir, "drqn", step=a.step)   # step=None -> latest
     # Train the DQN agent
-    dqn.learn(timesteps=15000, epochs=500, save_every=50000)
+    dqn.learn(timesteps=15000, epochs=1000, save_every=50000, ckpt_dir=ckpt_dir)

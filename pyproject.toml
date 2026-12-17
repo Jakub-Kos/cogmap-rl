@@ -16,6 +16,9 @@ dependencies = [
     "matplotlib",
     "osmium>=4.0",
     "pillow",
+    "pyarrow",
+    "scipy",
+    "scikit-learn"
 ]
 
 [project.optional-dependencies]
