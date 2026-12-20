@@ -1,20 +1,3 @@
-"""Analysis of the parquet files written by probe_data.py: does the LSTM output hold a map?
-
-    python analyze_probe.py "data/probe/*.parquet"
-    python analyze_probe.py "data/probe/*.parquet" --isomap figures/isomap.png --summary data/probe/summary.csv
-
-For every file (one trained model):
-  * ridge regression from the features to the position (x, y) in metres, with 100 m blocks of the city left out of
-    the fit ("unseen") and the rest ("seen"). Same method as city_train.py / unseen.py.
-  * the same regression to the PREVIOUS position (does the state remember where the agent came from?).
-  * sRSA: Spearman correlation between the cosine distance of two states and the distance between their positions.
-  * controls: constant guess (ignores the features) and the LSTM input (no memory), if the file has `in*` columns.
-  * error of the LSTM output by difficulty and by step number inside the episode (a map that is built from
-    memory should get better as the episode goes on).
-Fit and test rows are split by episode (= start position, shared by all difficulties), so the two sets never
-contain the same walk.
-"""
-
 import argparse
 import glob
 import os

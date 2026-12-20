@@ -1,13 +1,3 @@
-"""Success rate of every model, read from the parquet files written by probe_data.py.
-
-    python success_rates.py "data/probe/*.parquet"
-    python success_rates.py "data/probe/*.parquet" --csv data/probe/success.csv
-
-Uses the columns `episode`, `difficulty`, `step` and `success` (the same ones analyze_probe.py uses).
-An episode counts as a success if `success` is true at any of its steps.
-The rate depends on the epsilon used in probe_data.py (--epsilon), so compare models generated with the same one.
-"""
-
 import argparse
 import glob
 import os

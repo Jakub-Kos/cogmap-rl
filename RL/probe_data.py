@@ -1,6 +1,7 @@
 import argparse, os
 from cogmap.env import CityNavEnv
 from dqn import DRQN
+import torch
 
 EXPERIMENT_CONFIGS = {
     "exp1": {
@@ -31,6 +32,8 @@ EXPERIMENT_CONFIGS = {
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--untrained", action="store_true", help="skip loading: random-weights control")
+    ap.add_argument("--weight-seed", type=int, default=0, help="seed of the random weights (untrained control)")
     ap.add_argument("--exps", nargs="+", default=["all"], help="experiment names, or 'all'")
     ap.add_argument("--hid", type=int, default=256)
     ap.add_argument("--step", type=int, default=None, help="checkpoint step (default: latest)")
@@ -45,20 +48,26 @@ if __name__ == "__main__":
     a = ap.parse_args()
 
     env = CityNavEnv(radius=a.radius)
-    exps = sorted(os.listdir("checkpoints")) if a.exps == ["all"] else a.exps
+    if a.untrained:
+        exps = [f"untrained_s{a.weight_seed}"]          # one random-weights control, no checkpoint needed
+    else:
+        exps = sorted(os.listdir("checkpoints")) if a.exps == ["all"] else a.exps
 
     for exp in exps:
         out_path = os.path.join(a.out, f"{exp}.{a.fmt}")
         if os.path.exists(out_path):
             print(f"[skip] {exp}: {out_path} already exists")
             continue
+        torch.manual_seed(a.weight_seed)
         dqn = DRQN(env, hid=a.hid, replay_size=10, batch_size=1, seq_len=16, burn_in=8,
                 curriculum=False, her_k=0, rnd_coef=0.0, testing=True)     # only the network is needed
-        try:
-            dqn.load_checkpoint(os.path.join("checkpoints", exp), "drqn", step=a.step, load_buffer=False)
-        except (FileNotFoundError, RuntimeError) as e:
-            print(f"[skip] {exp}: {e}")
-            continue
+        
+        if not a.untrained:
+            try:
+                dqn.load_checkpoint(os.path.join("checkpoints", exp), "drqn", step=a.step, load_buffer=False)
+            except (FileNotFoundError, RuntimeError) as e:
+                print(f"[skip] {exp}: {e}")
+                continue
         print(f"=== {exp} ===")
         dqn.collect_probe_data(out_path, n_episodes=a.n, seed=a.seed, epsilon=a.epsilon,
                             save_c=a.save_c, save_input=a.save_input)
