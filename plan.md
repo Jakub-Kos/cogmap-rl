@@ -70,11 +70,27 @@ two controls: the raw observation without a network, and the same network untrai
     below the raw observation) but weaker, and there is no clear winner (masked lower error on average, next-step
     higher sRSA, ranges overlap). Both curves are flat for the last 30,000 to 40,000 sequences. Same machine, 8 to 9
     December 2026, about 22 hours per run.
+  - **Whole city, two changes (masked, 3 seeds each, 100,000 sequences, Fedora PC, started 10 December 2026):**
+    1200-step sequences with 256 units: sRSA 0.22 to 0.25, left-out error 129 to 137 m, no gain (the gradient is still
+    cut every 600 steps), about 66 hours per run. 512 units with 600-step sequences: sRSA 0.20 to 0.27, 79 to 97 m,
+    about a third lower error but the same sRSA, about 73 hours per run. All six stopped once after about 19 hours (the
+    machine) and were continued from their saved weights (weights reloaded exactly,
+    optimiser state rebuilt, so not identical to an uninterrupted run).
+  - Pictures for the 512-unit runs: Isomap (`city_isomap_h512.py`) still shows only regions; decoded positions at
+    left-out places (`city_decoded.py`) land in the right part of the city and scatter less than with 256 units.
   - Isomap (seed 1): the cut-out shows the shape of the area with the colour order; the whole city only the regions in
     the right order, not the streets. The evaluation walk visits about half of the 2012 nodes, so the left-out error
     is on the visited part.
-- [ ] **6. Back to RL.** The agent navigates to goals (DRQN) and we add the prediction task as an extra loss.
+- [x] **6. Back to RL.** The agent navigates to goals (DRQN) and we add the prediction task as an extra loss.
   Is the map still there when the agent has a goal and chooses its own actions?
+  - No clear map. Iván trained 17 DRQN agents on the whole city (`RL/dqn.py`), each with a different mix of curriculum,
+    HER, RND bonus and an auxiliary next-observation loss, 1 to 2 hours each on one GPU. The agents that learn reach
+    76.6 to 84.0 % success (five goal distances, 100 starts each, 400 steps).
+  - Hidden states, same left-out test as in steps 4 and 5: best agent (auxiliary loss + RND + HER) 586 m and sRSA 0.18,
+    agent without them 781 m and 0.06. Raw observation 708 m, constant guess 814 m, predictive networks on the same city
+    79 to 153 m. So the agents solve the task and hold little position.
+  - Not an even comparison: 1 to 2 hours of training against 22 to 74 hours. Open: the same agent with the same training
+    time and a larger prediction loss.
 
 ## How we measure a map
 
