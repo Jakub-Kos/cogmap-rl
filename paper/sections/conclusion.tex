@@ -1,2 +1,6 @@
 \section{Conclusion}
-\TODO{write at the end}
+We asked if an agent that sees what a pedestrian sees forms a map of Copenhagen.
+RL agents trained to reach goals did not: they succeed in 77--84\% of the episodes, but their hidden state holds almost no position.
+A network trained only to predict its observations does, on a piece of the city with an error of 26\,m at places it was not fitted on, and more weakly on the whole city (79--153\,m with 512 or 256 units, against 708\,m for the raw view).
+The map is regional and not a street map.
+The next step is to give the RL agent the prediction loss with the same training time, which is the comparison we could not make here.

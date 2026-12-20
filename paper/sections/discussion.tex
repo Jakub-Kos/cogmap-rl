@@ -1,4 +1,27 @@
 \section{Discussion}
-\TODO{what the replication shows and what it does not: one room, a random walk, a linear readout}
-\TODO{why masking helps and why the two decoders disagree for next-step}
-\TODO{limits and what we would do with more time}
+\paragraph{What the results show.}
+A network that only predicts its next observations ends up with a hidden state that is organised like the place it walks in.
+We saw this in their room and in every step towards our city, and the raw view and untrained networks never gave it, so it comes from the training.
+In the cut-out of Copenhagen the error at left-out places is 26\,m against 109\,m for the raw view.
+The RL agents did not form such a map, although they reach their goals most of the time.
+Our reading is that a goal only needs the route, while predicting the next view needs the place.
+We did not test this directly. The agents were also trained much shorter and with other settings, so the comparison is a hint and not a proof.
+
+\paragraph{Masking.}
+Masked training helped in almost every setting.
+Our guess is that with next-step prediction the network can answer from the last observation and action, and does not have to remember where it is, while masking leaves it several steps without input.
+In the room the two decoders disagree for next-step, because theirs picks one of the squares and ours fits coordinates by regression, so a network can do well on one and badly on the other.
+We did not find out which one is closer to the truth.
+On the whole city masking is not clearly better, and the seeds overlap.
+
+\paragraph{Why this method, and other games.}
+We made masked prediction our main method because it was better than next-step prediction in the room, in the streets and in the cut-out, and we kept the standard LSTM because their special cell was not needed for the map.
+We made predictive learning the main method and not RL because the RL agents gave no map.
+The idea might carry over to other games where an agent moves through a world of places and sees only part of it, for example an adventure game or a strategy game with fog of war, as long as the world can be cut into a graph of places.
+We only tested one fixed city and one kind of observation, so we cannot say how well it works with moving objects or with a world that changes.
+
+\paragraph{Limits.}
+We used three seeds, random walks, and a linear readout, and a failed readout does not prove that there is no map.
+The whole city is much weaker than the cut-out. A larger network helps (about 90\,m), but the Isomap still shows only regions and not single streets.
+We did not test whether the observation or the way of moving is what makes the step to our city work, and we did not try smaller LSTMs.
+With more time we would add the prediction loss to the agent of the same size and training time, and test longer gradient spans on the whole city.

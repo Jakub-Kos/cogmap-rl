@@ -1,16 +1,17 @@
 \section{Introduction}
-When a person walks through a new city, they do not read coordinates.
-They see the street ahead, which way they face and a few landmarks, and after a while they have a rough mental map \cite{tolman1948}.
-We want to know if an RL agent that gets only this kind of input forms a map, and if we can find it in its memory.
-This matters because it tests whether map-like representations appear from the training alone,
-and because locating yourself in a map and moving around it is also a basic task in robotics.
+The idea of a ``cognitive map'' comes from Tolman's experiments with rats in mazes \cite{tolman1948}.
+People also build a mental picture of the city they live in, organised around things like streets and landmarks \cite{lynch1960},
+and they do it without ever reading coordinates.
+We want to know if an RL agent that only gets what a pedestrian would see also forms a map, and if we can find it in its memory.
+We find this interesting because it shows whether a map can appear just from training,
+and because knowing where you are is also a basic problem in robotics.
 
 Our original plan was to train an RL agent (DQN family with recurrence) to reach goals in a Copenhagen road network
 and then decode the agent's position from its hidden state.
-\TODO{one or two lines on the first agent and what it reached (goals from up to about ten steps away), and where the details are}
-It did not show a map that we could read out, but we could not say why.
-So we changed the approach: first reproduce a setting where we know a map appears,
-then change it one thing at a time towards our city.
+This agent reached goals from up to about ten steps away in 77--84\% of the episodes (details in Appendix~\ref{apen:succes}).
+We did not find a map in it, it only coded if the nodes were in the left or right side of the map.
+So we took a step back. We first reproduce a setup where we know that a map appears,
+and then change it one thing at a time until we are in our city.
 
 \paragraph{Questions.}
 \begin{itemize}
@@ -19,6 +20,10 @@ then change it one thing at a time towards our city.
   \item \textbf{Q2} Does it survive when movement is limited to streets, and when pixels are replaced by our kind of observation?
   \item \textbf{Q3} Does it work on a piece of real Copenhagen, and on the whole city?
   \item \textbf{Q4} Is the map still there when the agent has a goal and chooses its own actions (RL)?
-  \item \TODO{our original sub-questions from the project plan: which cues the map relies on, human distortions near landmarks, getting lost; keep the ones we answer}
 \end{itemize}
-\TODO{contributions in two or three sentences, once there are more results}
+
+\paragraph{Contributions.}
+We reproduce the map of Levenstein et al.\ and show that it survives our own LSTM, a grid of streets, our own kind of observation and a piece of real Copenhagen.
+We add two checks that their paper does not have, decoding from the raw view and decoding at places left out of the fit.
+On the whole city the map is weaker, and a larger network lowers the error from about 130\,m to about 90\,m.
+In our setting, predicting the next observation gave a map and the RL agents did not.

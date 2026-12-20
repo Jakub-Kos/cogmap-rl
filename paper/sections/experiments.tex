@@ -1,22 +1,14 @@
-\section{Experiments}
-% placed here, at the start of the section, so it lands at the top of the next page and not alone on the last one
-\begin{figure*}[!t]
-  \centering
-  \includegraphics[width=\textwidth]{figs/isomap_room_full.png}
-  \caption{Isomap of the hidden states in the room: the colour key, an untrained network, their masked network, their next-step network and our LSTM (masked), seed 1.
-  Each embedding is only defined up to rotation and mirroring.}
-  \label{fig:isomaproom}
-\end{figure*}
+\section{Experiments}\label{sec:experiments}
+The subsections follow our questions: the room and our LSTM answer Q1, the two street grids Q2, Copenhagen Q3 and the RL agent Q4.
 \subsection{Replication in their room}
 Masked and next-step, three seeds each, 80{,}000 sequences of 600 steps.
 The runs took about 24 hours each on a PC with 12 cores (CPU only, six runs at the same time, one thread each).
-\TODO{evaluation details: length of the walks used for decoding, number of walks averaged}
 
 Table~\ref{tab:step1} shows the end of training.
 Both networks are well above the untrained network and the raw view (sRSA $-0.18$).
 The masked network is better on sRSA (0.66--0.70 against 0.32--0.37), as in the paper.
 Their decoder gives a smaller error for next-step (0.04 against 0.15), the opposite order;
-we do not know yet why, but their decoder only has to name a square it has been fitted on.
+we do not know why yet. One guess is that their decoder only has to name squares it was fitted on.
 At places left out of the fit the masked network is clearly better:
 0.72--0.76 squares against 1.2--1.3, while the raw view and the untrained network are at 7 squares and the constant guess at 8.9.
 \begin{table}[t]
@@ -42,13 +34,12 @@ mean error of a ridge regression at left-out places). The untrained and raw-view
 \end{table}
 Next-step does not fail completely: its sRSA is about a third, much more than the untrained network.
 The masked sRSA peaks early (0.78--0.81 after 20{,}000--36{,}000 sequences) and slides to about 0.68, while its error keeps falling.
-\TODO{figure: learning curves for both variants}
-Figure~\ref{fig:isomaproom} shows an Isomap of the hidden states (seed 1, one walk for all panels, each point is one time step coloured by where the agent was).
+Figure~\ref{fig:isomaproom} (Appendix~\ref{apen:isomaps}) shows an Isomap of the hidden states (seed 1, one walk for all panels, each point is one time step coloured by where the agent was).
 The untrained network is a blob.
 The trained masked network and the LSTM draw a ring with the colours in order, like the edge of the room, so the room is recognisable.
 The next-step network also has structure but it is broken into pieces.
-This is only a picture, so we rely on the numbers above and not on it.
-\TODO{spatial units: about 290 of 500 for masked, 170--180 for next-step}
+
+Of the 500 units, about 290 are spatial for the masked network and 170--180 for next-step.
 
 \subsection{Our LSTM}
 We repeated the masked task with our LSTM cell (256 units) in the same room, with the same walks, settings and measures, three seeds, 80{,}000 sequences.
@@ -57,27 +48,11 @@ The last rows of Table~\ref{tab:step1} show the result.
 The LSTM builds the map as well as their network, and at left-out places it is a bit better:
 sRSA 0.77--0.78 against 0.66--0.70, and 0.51--0.63 squares against 0.72--0.76, with the untrained LSTM at 7.9 and the raw view at 7.4.
 Of its 256 units, 221--224 are spatial (more than half of the variance explained by position), against 285--299 of 500 for theirs.
-Their own decoder gives a slightly worse error for the LSTM (0.22--0.31 against 0.15--0.16), the one place where it does not match.
-The sRSA peaks at 0.81--0.83 after about 8{,}000--20{,}000 sequences and slides to about 0.77, like for their network.
-The Isomap (Figure~\ref{fig:isomaproom}, last panel) is a ring with the colours in order.
-So the map does not depend on their particular cell, and we can use an LSTM in the next steps.
-\TODO{smaller LSTMs (we did not try them)}
-\TODO{a learning-curve figure for the LSTM, and the reason for the worse error with their decoder}
+Their own decoder gives a slightly worse error for the LSTM (0.22--0.31 against 0.15--0.16), which is the only measure where it is worse.
+The Isomap (Figure~\ref{fig:isomaproom}, last panel, Appendix~\ref{apen:isomaps}) is a ring with the colours in order.
+So their special cell is not needed for the map, and we use an LSTM in the later steps.
 
 \subsection{The street grid}
-% the wide Isomap is placed here, before the text, so that it lands at the top of the next page
-\begin{figure*}[!t]
-  \centering
-  \includegraphics[width=0.8\textwidth]{figs/isomap_streets.png}
-  \caption{Isomap of the hidden states in the street world: the colour key, an untrained network, the masked network and the next-step network, seed 1.}
-  \label{fig:isomapstreets}
-\end{figure*}
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{figs/streets_layout.png}
-  \caption{Their room and our street grid (the agent is the red triangle). The titles use our old stage names.}
-  \label{fig:streetlayout}
-\end{figure}
 Masked and next-step with their network, three seeds each, 80{,}000 sequences, in the street world.
 The six runs took about 41--42 hours each (the three LSTM runs were running at the same time on the same PC).
 Table~\ref{tab:streets} shows the end of training.
@@ -85,9 +60,8 @@ Errors are in squares but cannot be compared with the room, because the number o
 The masked network still builds a map: its sRSA is 0.56--0.61 and its error at left-out places is 1.2--2.2 squares, while the raw view, the untrained networks and the constant guess are all at about 10.
 It is weaker and slower than in the room: the sRSA peaks at 0.65--0.70 and forms after 20{,}000--28{,}000 sequences, against under 8{,}000 in the room.
 The next-step network almost does not form a map in the streets: its sRSA is about 0.05.
-Their own decoder still reads its position almost perfectly (error 0.01--0.10), so this decoder says little about whether there is a map.
+Their own decoder still reads its position almost perfectly (error 0.01--0.10), so we do not trust this decoder to tell us if there is a map.
 At left-out places the next-step network is clearly worse than the masked one (3.3--5.3 squares against 1.2--2.2), though still far below the baselines.
-So the street world separates the two tasks more than the room did.
 \begin{table}[t]
 \centering\small
 \begin{tabular}{lrrr}
@@ -105,28 +79,17 @@ constant guess & & & 10.5 \\
 \caption{The street grid at 80{,}000 sequences. Range over three seeds. Error in squares (their decoder, and a ridge regression at left-out places). The raw-view sRSA is from one walk.}
 \label{tab:streets}
 \end{table}
-Figure~\ref{fig:isomapstreets} shows the Isomap of seed 1, which is the weakest masked seed.
-The untrained network is a blob and the next-step network is a tangle without a clear order.
-The masked network is grouped by region with a rough order of the colours, but it is not a clean picture of the grid.
-Again this is only a picture and the numbers carry the claim.
-\TODO{learning curves for the street runs, and a reason why next-step fails here but not in the room}
+The Isomap of seed 1, the weakest masked seed (Figure~\ref{fig:isomapstreets}, Appendix~\ref{apen:isomaps}), is grouped by region with a rough order of the colours for the masked network, and a tangle for next-step.
+
 
 \subsection{Our observation}
-% the wide Isomap is placed here, before the text, so that it lands at the top of the next page
-\begin{figure*}[!t]
-  \centering
-  \includegraphics[width=0.85\textwidth]{figs/isomap_3b.png}
-  \caption{Isomap of the hidden states in the street grid with our observation (seed 1, one walk for all panels). Here every embedding is rotated and mirrored to fit the real map,
-  which was not done for the earlier figures. The numbers under the titles are from the training logs.}
-  \label{fig:isomapobs}
-\end{figure*}
 Masked and next-step on the street grid with our observation and our LSTM (256 units), three seeds each, 40{,}000 sequences, with their network code (Table~\ref{tab:obs}).
 The six runs took about 7.4 hours in total, running at the same time with two threads each.
-The raw observation already contains much information about the position (sRSA 0.45, error 144\,m, constant guess 248\,m), so we compare with it and not with zero.
+The raw observation already contains much information about the position (sRSA 0.45, error 144\,m, constant guess 248\,m), so this is the number to beat.
 Both variants build a map far better than the raw observation, and both are above it after only 2{,}000 sequences.
-The masked network reaches sRSA 0.83--0.85 and an error of 15--16\,m at left-out places, about 0.4 squares, ten times below the raw observation.
+The masked network reaches sRSA 0.83--0.85 and an error of 15--16\,m at left-out places, about 0.4 squares and roughly nine times lower than with the raw observation.
 The next-step network reaches 0.71--0.75 and 23--24\,m.
-So masking still helps: the sRSA is about 0.1 higher and the error about a third lower, while at fitted places both are equal (about 10\,m).
+Masking helps here too: the sRSA is about 0.1 higher and the error about a third lower, while at fitted places both are equal (about 10\,m).
 The masked sRSA peaks at 0.86--0.87 after 6{,}000--8{,}000 sequences and slides slowly to 0.83--0.85, like in the room.
 The map is also much sharper than in the street grid with pixels, where the error at left-out places was 1.2--2.2 squares (43--80\,m).
 We cannot say how much of this comes from the observation and how much from the new way of moving, because both changed at the same time,
@@ -147,38 +110,18 @@ constant guess & & 248 & \\
 \caption{The street grid with our observation at 40{,}000 sequences. Range over three seeds. Mean error of a ridge regression in metres at places left out of the fit and at fitted places (36\,m per square).}
 \label{tab:obs}
 \end{table}
-The Isomap of seed 1 (Figure~\ref{fig:isomapobs}) shows the street grid in both trained networks: an outer ring with ordered colours and, in the masked network, also parts of the inner streets.
-The next-step picture is a ring with fewer inner points.
-Even the untrained next-step network already has a rough order of the colours (sRSA 0.44), because it sees the whole observation at every step; the untrained masked network is a blob.
-\TODO{learning curves for these runs, and a test that separates the observation from the way of moving, for example a shorter landmark range}
+The Isomap of seed 1 (Figure~\ref{fig:isomapobs}, Appendix~\ref{apen:isomaps}) shows the street grid in both trained networks, with parts of the inner streets in the masked one.
 
 \subsection{Copenhagen}
-% the wide Isomaps are placed here, before the text, so that they land at the top of the next page
-\begin{figure*}[!t]
-  \centering
-  \includegraphics[width=0.8\textwidth]{figs/isomap_3c.png}
-  \caption{Isomap of the hidden states on the cut-out of Copenhagen (258 nodes, seed 1, one walk for all panels, rigidly fitted to the map).
-  The title of the map panel in the picture says 198 nodes; the cut-out has 258. The numbers under the titles are from the training logs.}
-  \label{fig:isomapcut}
-\end{figure*}
-\begin{figure*}[!t]
-  \centering
-  \includegraphics[width=0.8\textwidth]{figs/isomap_3d.png}
-  \caption{Isomap of the hidden states on the whole city (2012 nodes, seed 1, one walk for all panels, rigidly fitted to the map).}
-  \label{fig:isomapcity}
-\end{figure*}
 \paragraph{A piece of the city.}
 Masked and next-step on the cut-out, three seeds each, 40{,}000 sequences (Table~\ref{tab:cut}); the six runs took about 12 hours at the same time.
 Both variants build a map far better than the raw observation, which already carries some position (sRSA 0.47, 109\,m, constant guess 253\,m):
 the error at left-out places is about four times lower.
-Masked prediction is better, as in every step before: sRSA 0.88--0.90 against 0.78--0.81, much more than the spread between seeds (about 0.02),
+Masked prediction is better, as in every step before: sRSA 0.88--0.90 against 0.78--0.81, which is more than the spread between seeds (about 0.02),
 and an error of 26\,m against 29\,m.
 The error difference is small (both are about one street square, 36\,m, from the truth) and at fitted places both are at 18--20\,m.
-An early look (one seed, 8{,}000 sequences, a slightly smaller cut-out) had suggested the opposite order, with next-step at 25\,m and masked at 50\,m.
-That was only the slow start of masked training: at 4{,}000 sequences masked was still at 70\,m and next-step at 33\,m, and masked caught up at about 14{,}000.
 Next-step peaks early (sRSA 0.83 after 8{,}000 sequences) and then drifts to 0.79 while its loss falls to 0.0009; it predicts the next observation almost perfectly and learns nothing more about position.
-The masked sRSA stays at about 0.90 from 16{,}000 sequences on.
-The Isomap of seed 1 (Figure~\ref{fig:isomapcut}) shows the area in both trained networks: the colours run from blue in the west to red in the south-east and yellow-green in the north, and the shape of the map is recognisable.
+The Isomap of seed 1 (Figure~\ref{fig:isomapcut}, Appendix~\ref{apen:isomaps}) shows the area in both trained networks: the colours run from blue in the west to red in the south-east and yellow-green in the north, and the shape of the map is recognisable.
 Masked is a little tidier in the south and west, next-step more spread out.
 The raw observation is a few loose clusters, and the untrained next-step network already has a rough order (sRSA 0.55).
 \begin{table}[t]
@@ -204,18 +147,16 @@ constant guess & & 253 & \\
 \end{table}
 \paragraph{The whole city.}
 On the whole city we trained three seeds of each variant for 100{,}000 sequences, about 22 hours each (Table~\ref{tab:city}).
-Here the raw observation carries almost no position (sRSA $-0.01$, 708\,m, constant guess 814\,m), so any map is the network's own.
-Both variants form one: the error at left-out places is 110--197\,m, five to seven times below the raw observation and about three to five street nodes.
+Here the raw observation carries almost no position (sRSA $-0.01$, 708\,m, constant guess 814\,m), so whatever map we find comes from the network.
+Both variants form one: the error at left-out places is 110--197\,m, about four to six times lower than with the raw observation and about three to five street nodes.
 It is clearly weaker than in the cut-out (26--29\,m, sRSA 0.78--0.90 there against 0.17--0.29 here).
-In the whole city we cannot name a winner.
+We cannot say which variant is better here.
 Masked has the lower error on average (129\,m against 165\,m), next-step the higher sRSA (0.285 against 0.22), and the ranges of the seeds overlap
 (masked 110--153\,m, next-step 148--197\,m; masked seed~3 is the weakest on sRSA, at 0.165).
 Both curves are flat for the last 30{,}000--40{,}000 sequences while the loss keeps falling, so more training of the same kind would not help.
 Masked is slower and less steady: at 8{,}000 sequences it is at 543\,m against 252\,m for next-step, and one run has single checkpoints where the error jumps (for example 434\,m at 42{,}000 sequences) and recovers by the next one.
-We report final values.
-The Isomap (Figure~\ref{fig:isomapcity}) shows what this weaker map looks like.
-Both trained networks arrange the regions of the city in the right order, blue in the south-west, red in the south-east, yellow and brown in the north and east,
-but it is regional and not a street map: the streets are not visible and some regions are dense clumps.
+In the Isomap (Figure~\ref{fig:isomapcity}, Appendix~\ref{apen:isomaps}) both trained networks arrange the regions of the city in the right order, blue in the south-west, red in the south-east, yellow and brown in the north and east,
+but you can only see regions. The single streets are not visible and some regions are just dense clumps.
 The two variants look alike, and the raw observation and the untrained networks show no order.
 \begin{table}[t]
 \centering\small
@@ -229,6 +170,12 @@ masked, seed 3 & .17 & 123.2 & 115.2 \\
 next-step, seed 1 & .29 & 150.3 & 138.2 \\
 next-step, seed 2 & .28 & 148.3 & 135.2 \\
 next-step, seed 3 & .28 & 197.4 & 177.7 \\
+masked 1200 steps, seed 1 & .25 & 136.8 & 128.3 \\
+masked 1200 steps, seed 2 & .22 & 128.6 & 119.2 \\
+masked 1200 steps, seed 3 & .24 & 129.0 & 119.9 \\
+masked 512 units, seed 1 & .20 & 87.8 & 80.4 \\
+masked 512 units, seed 2 & .27 & 79.4 & 72.9 \\
+masked 512 units, seed 3 & .22 & 97.2 & 87.5 \\
 masked, untrained & .00 & 757 & 745 \\
 next-step, untrained & .01 & 672 & 650 \\
 raw observation & $-.01$ & 708 & 683 \\
@@ -238,7 +185,37 @@ constant guess & & 814 & \\
 \caption{The whole city (2012 nodes) at 100{,}000 sequences. Mean error in metres at left-out places and at fitted places. The untrained values are step 0 of one seed each. The evaluation walk visits about half of the nodes.}
 \label{tab:city}
 \end{table}
-\TODO{learning curves for the city runs; what limits the whole city (sequence length, observation, network size)}
+We also tried two changes to the masked network, with three seeds each and the same 100{,}000 sequences.
+Longer sequences (1200 steps instead of 600) did not help: the left-out error is 129--137\,m, the same as before.
+The gradient is still cut every 600 steps, so this only gives the network a longer memory within a walk.
+A larger network (512 units) did help.
+The left-out error is 79--97\,m for all three seeds, below the best 600-step run (110\,m) and about eight times below the raw observation.
+The sRSA stays at .20--.27, so the position is read out more precisely, but the overall structure is not more similar to the real map.
+Figure~\ref{fig:decoded} shows that all runs place the left-out blocks in the right part of the city, and that the 512-unit runs scatter less around the true place.
+These six runs were stopped once by the machine (the 1200-step runs at 32{,}000 sequences, the 512-unit runs at 24{,}000) and resumed from the saved weights.
+The optimiser state was rebuilt, so they are not identical to an uninterrupted run.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/decoded_h512.png}
+\caption{Where the decoder puts places it was not fitted on (whole city, masked, 100{,}000 sequences). Each dot is one step of the test walk inside a left-out 100\,m block. It is drawn where the decoder puts it, coloured by where the agent really was, with a line to the true place (500 steps per panel). Left: the best 256-unit run. The three others have 512 units.}
+\label{fig:decoded}
+\end{figure*}
 
 \subsection{RL agent}
-\TODO{DRQN with and without the prediction loss; success rate, path length, decoding error; several seeds}
+We trained 17 agents, each using a different combination of the proposed modifications, for 1--2 hours each on an NVIDIA GeForce RTX 4070 Laptop GPU. As shown in Appendix~\ref{apen:succes}, the agents that successfully learn to reach the goal achieve success rates between 76.6\% and 84.0\%. The two best-performing models are \textit{nornd\_curr\_nohe}, which uses curriculum learning only, and \textit{aux05\_04rnd600k\_curr\_he}, which combines all proposed modifications and was trained for a larger number of steps. Their reward curves are shown in Appendix~\ref{apen:reward}: \textit{nornd\_curr\_nohe} was trained for 2{,}500 episodes, whereas \textit{aux05\_04rnd600k\_curr\_he} was trained for 3{,}600 episodes.
+
+Figure~\ref{fig:isomapRL} shows the Isomap embeddings of the hidden states of both models. Only the model trained with the auxiliary next-observation loss, intrinsic reward, and HER (\textit{aux05\_04rnd600k\_curr\_he}) exhibits a clear structure: its embedding shows a coarse left--right gradient, although local neighbourhoods still overlap. In contrast, the embedding of \textit{nornd\_curr\_nohe} shows no discernible pattern. This difference is also reflected in the sRSA scores: \textit{aux05\_04rnd600k\_curr\_he} achieves an sRSA of 0.18, compared to 0.06 for \textit{nornd\_curr\_nohe}, indicating a stronger correspondence between the hidden-state geometry and the structure of the environment. The Isomap embeddings of the remaining models are provided in Appendix~\ref{apen:isomapA}.
+
+To compare the agents with the predictive networks we used the same test, a ridge regression at left-out places.
+The best-structured agent has an error of 586\,m and an sRSA of 0.18, the other 781\,m and 0.06 (Figure~\ref{fig:isomapRL}).
+For comparison, the raw observation gives 708\,m and a constant guess 814\,m, while the predictive networks reach 79--153\,m on the same city (Table~\ref{tab:city}).
+So the agents solve the task but their memory holds little position.
+The comparison is not even: the agents were trained for 1--2 hours and the predictive networks for 22 hours or more.
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=1\linewidth]{figs/isomap_latexRL.png}
+    \caption{Isomap projection of the LSTM hidden state for nornd\_curr\_nohe agent and aux05\_04rnd600k\_curr\_he agent, colored by true position. \textbf{Left:} color key. \textbf{Center and right:} 2D embeddings of the hidden state averaged over all visits to each node. Each embedding is rigidly aligned to the city map. Without auxiliary prediction, intrinsic reward, or HER (center), the colors are mixed, with no global arrangement (unseen-block decoding error of 781\,m, sRSA of 0.06). With the auxiliary next-observation loss, intrinsic reward, and HER (right), a coarse left-right gradient appears, although local neighborhoods still overlap (586\,m, sRSA of 0.18).}
+    \label{fig:isomapRL}
+\end{figure*}

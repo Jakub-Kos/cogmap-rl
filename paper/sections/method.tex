@@ -1,18 +1,27 @@
 \section{Method}
-\subsection{Predictive learning (replication)}
+\subsection{Predictive learning}
 We use the code of Levenstein et al.\ unchanged (commit \texttt{316ac4cf}, a submodule in our repository) and the settings of their Table~1.
-Their room is an 18$\times$18 L-shaped MiniGrid room with coloured shapes on the floor.
-The agent walks at random (forward 0.6, left 0.15, right 0.15, stop 0.1) and sees a 7$\times$7$\times$3 view in front of it.
 The network has 500 recurrent units (layer norm, ReLU, noise 0.03, dropout 0.15 on the view)
-and is trained with RMSProp, learning rate $2\cdot10^{-3}$, one sequence of 600 steps per update, 80{,}000 sequences.
+and is trained with RMSProp, learning rate $2\cdot10^{-3}$, one sequence of 600 steps per update, 80{,}000 sequences in the room.
 We compare two tasks.
 \emph{Next-step:} the network sees the view at every step and predicts the next one.
 \emph{Masked:} it sees the view only every sixth step ($k=5$) and has to predict the missing ones from the actions.
-The paper says the masked one gives a room-shaped state space and the next-step one does not.
+In the paper only the masked task gives a state space shaped like the room.
+\paragraph{Loss.}
+The only loss is the mean squared error between the predicted and the true next observation, averaged over all values and all steps of a sequence (their \texttt{predMSE}).
+There is no regularisation or other term.
+The network has 256 or 500 recurrent units, a linear read-out to the observation, and back-propagation through time over the whole 600-step sequence.
+
+\subsection{Our LSTM cell}
+We replace their recurrent cell by a standard LSTM \cite{hochreiter1997long} with 256 units and change nothing else:
+the masking, noise, dropout, truncation, read-out, loss and measures stay theirs, and their files are not edited (the cell is added from our own code).
+The cell has no layer norm, tanh activations, no special bias for the forget gate, and its weights start as in their code with zero biases.
+We train with their option that switches off the identity they add to the recurrent weights, their internal noise goes inside the tanh of the candidate, and everything is measured on the hidden state $h$, not on the cell state.
+We checked that, with the same weights and no noise, the cell inside their time loop gives the same output as \texttt{torch.nn.LSTM}.
 
 \subsection{How we measure a map}
 \paragraph{sRSA.}
-Spearman correlation between the distance of two positions and the cosine distance of the hidden states at those positions.
+Spearman correlation between the distance of two positions and the cosine distance of the hidden states at those positions (representational similarity analysis \cite{kriegeskorte2008representational}).
 \paragraph{Decoding.}
 Their linear decoder picks one of the 324 squares from the hidden state; we report the mean city-block error in squares.
 \paragraph{Spatial units.}
@@ -27,37 +36,42 @@ The number of units where more than half of the variance is explained by positio
   \item \emph{Untrained network and a constant guess} as the floor.
 \end{itemize}
 We chose the mean and not the median error after seeing short runs; the median is 0 for everything in the room.
-\TODO{the same measures in metres for the street and city worlds; Isomap pictures (a picture only, not a measure)}
-
-\subsection{Our changes}
-\paragraph{Our LSTM cell.}
-We replace their recurrent cell by a standard LSTM with 256 units and change nothing else:
-the masking, noise, dropout, truncation, read-out, loss and measures stay theirs, and their files are not edited (the cell is added from our own code).
-The cell has no layer norm, tanh activations, no special bias for the forget gate, and its weights start as in their code with zero biases.
-We train with their option that switches off the identity they add to the recurrent weights, their internal noise goes inside the tanh of the candidate, and everything is measured on the hidden state $h$, not on the cell state.
-We checked that, with the same weights and no noise, the cell inside their time loop gives the same output as \texttt{torch.nn.LSTM}.
-\paragraph{Street grid.}
-We turn their room into a grid of streets and blocks and change nothing else (Figure~\ref{fig:streetlayout}).
-The streets are one square wide at $x$ and $y = 1, 6, 11, 16$ and the nine 4$\times$4 blocks between them are walls, which leaves 112 free squares (the room has 208).
-The coloured floor shapes are in the same places and are only visible where they fall on a street, the agent still sees through walls as in their room, and the actions and their probabilities are the same.
-The same network, training and measures are used.
-It is a harder world than just a different shape: the agent moves in 28\% of the steps (43\% in the room), a single view identifies the place less often, and a 600-step sequence covers 47\% of the squares (61\%).
-\paragraph{Our observation.}
-On the same street grid we replace the pixel view by 35 numbers that all are 0 or 1, the kind of input of our Copenhagen environment:
-the heading (4 directions), 12 flags for which exit sectors have a street, the distance to the nearest junction (near or far, cut at the median),
-and for each of the three coloured shapes whether it is within 6 squares, its bearing relative to the heading (4 directions) and whether it is near or far.
-We leave out what a grid has nothing for (road type, bridge, traffic light, lanes, building density, green, water) and the goal.
-The agent now moves from square to square through any exit, and turning back is 10 times less likely, as in the city; the action input is the chosen exit and the heading.
-So two things change at once, the observation and the way of moving.
-Positions are in metres, 36\,m per square, so the 100\,m blocks of the left-out test are about 3$\times$3 squares.
-The observation is more informative than the pixel view: a landmark is in sight in 85\% of the states, and 45\% of the states have an observation that fits one square only.
-\paragraph{Copenhagen.}
-We train on the graph of our city environment, with its own observation made coarser in the same way (heading, exits, street and surroundings features, landmarks in sight, 90 values, no goal).
-We use two worlds: a cut-out of the real street graph, the largest connected piece within 400\,m of the centre (258 nodes, 80 junctions, 592 states, where a state is a node and the neighbour the agent came from),
-and the whole city (2012 nodes, 4800 states).
-In the cut-out the observation fits one node only in 70\% of the states, in the whole city in 47\%.
-Training code, network, task and measures are the same as for the street grid with our observation.
-Both the cut-out and the whole city are exported once to a file of states, moves and observations, so no environment is simulated while training.
-The measures use one fixed walk of 15{,}000 steps to fit and one of 5{,}000 to test, and errors are in metres at left-out 100\,m blocks.
+\paragraph{In the city worlds.}
+With our observation and in Copenhagen we use the same training code and tasks, with our LSTM cell, and we measure in metres.
+The worlds are exported once to a file of states, moves and observations, so no environment is simulated while training.
+One fixed walk of 15{,}000 steps is used to fit and one of 5{,}000 to test, and the left-out places are 100\,m blocks.
 A walk of 15{,}000 steps visits only about half of the nodes of the whole city, so its errors are for the part that was visited.
-\TODO{the RL agent: DRQN, prediction as an extra loss, hindsight experience replay, novelty reward, SLAM baseline}
+The ridge strength is chosen from 15 values between $10^{-5}$ and $10^{2}$, using one group of blocks of the fitting walk that is not used for the fit.
+The five groups are made by numbering the 100\,m blocks and taking the number modulo five.
+The sRSA uses 200{,}000 random pairs of time steps.
+\paragraph{Pictures.}
+We also plot the hidden states with Isomap \cite{tenenbaum2000global}, with 150 neighbours, 2 dimensions and the cosine distance, on 3000 random time steps of one 15{,}000-step walk. We only use these plots as illustrations, not as a measure.
+
+\subsection{RL agent}
+We implemented different modifications of \textit{Deep Recurrent Q-Network} (DRQN) \cite{hausknecht2015deep} for training different agents and check if it helps to create a map. DRQN is DQN but with the necessary changes to be able to use recurrent networks. Our changes are:
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \emph{Hindsight Experience Replay (HER) \cite{andrychowicz2017hindsight}} allows sample-efficient learning from rewards which are sparse and binary and therefore avoid the need for complicated reward engineering. Since this method introduces positive samplings into the experience replay, the idea is that the LSTM can obtain more relevant information from episodes that didn't reach the goal but reached other landmarks. Increasing the possibility of learning where are the landmarks.
+
+  \item \emph{Curriculum learning \cite{narvekar2017curriculum}} makes the agent learn from easy tasks to more difficult ones to learn little by little using transfer learning. The idea of using this method is to give the agent pieces of the map little by little and increase the reachability of the agent while showing more points of the map.
+
+  \item \emph{Intrinsic reward \cite{chentanez2004intrinsically,burda2018exploration}} is a reward apart from the critic reward (the reward obtained by the environment) that helps to give intentions to the agent. This is used in our framework as novelty seeking using two networks, one frozen and the other learning to predict any value to use later network distillation. The more the outputs differ from the learning network from the frozen one, the less the agent visited that state, meaning that there is innovation. This used to improve the exploration in training. The idea is that the more exploration the agent does, it is more probable that the agent learns to make a map, because it reaches more nodes. 
+
+  \item \emph{Auxiliary loss.} To encourage the LSTM to develop a map-like representation of the environment, we add an auxiliary next-observation prediction task, in which the agent learns to predict its next observation from its current hidden state. This approach is inspired by the work of Levenstein et al.
+\end{itemize}
+\paragraph{Network and loss.}
+The agent is a DRQN: a linear layer from the observation to 256 hidden units, an LSTM with 256 units, and a linear layer to the Q-values.
+It is trained with Adam (learning rate $3\cdot10^{-4}$) on sequences of 16 steps from a replay buffer of 20{,}000 episodes, batch size 64, discount $0.999$, and the gradient norm clipped at 10.
+The first 8 steps of every sequence are burn-in and have no loss.
+The loss is the mean squared TD error, $(Q(s_t,a_t) - r_t - \gamma \max_{a'} Q_{\mathrm{target}}(s_{t+1},a'))^2$, averaged over the steps that count.
+The target network is updated softly ($\tau = 0.2$). The exploration rate falls from 1 to 0.05 with a time constant of 50{,}000 steps.
+The auxiliary loss is the mean squared error of a small network (hidden state and action in, next observation without the goal out), added to the TD loss with weight 0.5 (\textit{aux05}).
+The intrinsic reward is the prediction error of a trained network against a fixed random one (RND), with weight 0.4 or 0.1 (\textit{rnd04}, \textit{rnd01}), falling linearly to zero over 600{,}000 steps.
+HER adds $k=4$ relabelled episodes for every episode.
+These settings are the same for all agents, and only the switches in their names (Appendix~\ref{apen:succes}) differ.
+
+\subsection{Reproduction}
+All code, settings and run scripts are in \texttt{github.com/Jakub-Kos/cogmap-rl}; the tags \texttt{step-1} to \texttt{step-5} hold the code of each step, and the package versions are in \texttt{requirements.lock.txt}.
+Every prediction setting uses seeds 1, 2 and 3.
+The prediction runs are on CPU, six at the same time with one or two threads each (run times are in Section~\ref{sec:experiments}); the RL agents were trained on one GPU.

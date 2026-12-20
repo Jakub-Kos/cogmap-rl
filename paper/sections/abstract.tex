@@ -1,15 +1,14 @@
 \begin{abstract}
-Humans learn a city from what they see while they move, without being told coordinates.
-We ask if an artificial agent can do the same: if it walks through a road network of Copenhagen and only sees what a pedestrian sees
-(heading, street layout, landmarks in sight, surroundings), does it build an internal map that we can read out of its memory?
-Our first reinforcement learning (RL) agent did not show such a map, and we could not tell if the map was missing or the agent was bad.
-So we first follow Levenstein et al., who show that a recurrent network trained only to predict its observations gets a map-like memory in a small room.
-We reproduce their result with their code, and add two controls they do not have: the raw observation without a network, and decoding at places left out of the fit.
-The network that predicts masked observations carries a map that works at left-out places (error 0.7 squares against 7 for the raw view); the next-step network is weaker (1.2 squares).
-With our own LSTM instead of their network the result is the same (0.5--0.6 squares).
-In a grid of streets the masked network still builds a map that works at left-out places (1.2--2.2 squares against about 10), but the next-step network almost does not (sRSA about 0.05).
-With our own kind of observation (features instead of pixels) both variants build a much sharper map (error at left-out places 15--16\,m and 23--24\,m, against 144\,m for the raw features), and masking still helps.
-On a 258-node cut-out of Copenhagen the same holds (masked 0.89 sRSA and 26\,m, next-step 0.79 and 29\,m, the raw features 109\,m).
-On the whole city (2012 nodes) a map still forms but is weaker (left-out error 110--200\,m against 708\,m for the raw features), and neither variant is clearly better.
-\TODO{one sentence on the RL agent (DRQN, goals) and whether the map survives}
+Humans learn a city by moving around and looking, without being told any coordinates.
+We ask if an artificial agent can do the same: if it walks the streets of Copenhagen and sees only roughly what a pedestrian sees,
+can we read a map out of its memory?
+We first approached this problem with reinforcement learning (RL); however, the learned representations did not show a strong correlation with the spatial layout of the environment. The hidden states only allowed us to distinguish whether a node lies on the left or the right half of the map.
+So we started from a setup that is known to work: Levenstein et al.\ show that a recurrent network which only learns to predict its observations builds a map of a small room.
+We reproduced this, added two checks that they do not have (decoding from the raw view, and decoding at places left out of the fit),
+and then changed the setup step by step into our city.
+The map is still there with our own LSTM, in a grid of streets, with our own kind of observation and on a 258-node piece of Copenhagen,
+where the error at left-out places is 26\,m, against 109\,m from the raw observation.
+On the whole city (2012 nodes) it is much weaker: 110--200\,m with 256 units, and about 90\,m with 512 units, still far better than the raw observation (708\,m).
+Hiding most observations during training (masking) helps in almost every setting, but not clearly on the whole city.
+The RL agents learn to reach their goals (77--84\% success), but their hidden states hold almost no map (586--781\,m, close to the raw observation).
 \end{abstract}

@@ -1,26 +1,33 @@
-\documentclass[10pt,twocolumn]{article}
-\usepackage[a4paper,margin=2cm]{geometry}
-\usepackage[utf8]{inputenc}
-\usepackage{graphicx,booktabs,xcolor,hyperref}
-
-% red note for things we still have to do
+\documentclass[letterpaper]{article}
+\usepackage{aaai}
+\usepackage{times}
+\usepackage{helvet}
+\usepackage{courier}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usepackage{float}
+\frenchspacing
+\setlength{\pdfpagewidth}{8.5in}
+\setlength{\pdfpageheight}{11in}
+\pdfinfo{
+/Title (Can an RL Agent Form a Human-Like Cognitive Map?)
+/Author (Jakub Kos, Ivan Sanchez Gala)}
+\setcounter{secnumdepth}{2}
+\nocopyright
+\setcounter{dbltopnumber}{4}
+\renewcommand{\dbltopfraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.7}
 \newcommand{\TODO}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
-
 \begin{document}
-
-% title and abstract over the full page width, then two columns
-\twocolumn[{
-\begin{center}
-{\LARGE Can an RL Agent Form a Human-Like Cognitive Map?}\\[8pt]
-Jakub Kos \quad Iv\'an S\'anchez Gala\\[3pt]
-{\small AI in Games and Simulations, IT University of Copenhagen}\\[3pt]
-{\small \today}
-\end{center}
-\vspace{4pt}
+\title{Can an RL Agent Form a Human-Like Cognitive Map?}
+\author{Jakub Kos \and Iv\'an S\'anchez Gala\\
+AI in Games and Simulations, IT University of Copenhagen\\
+}
+\maketitle
 \input{sections/abstract}
-\vspace{6pt}
-}]
-
 \input{sections/introduction}
 \input{sections/related_work}
 \input{sections/environment}
@@ -29,7 +36,11 @@ Jakub Kos \quad Iv\'an S\'anchez Gala\\[3pt]
 \input{sections/discussion}
 \input{sections/conclusion}
 
-\bibliographystyle{plain}
+\fontsize{9.5pt}{10.5pt}\selectfont % the template allows this to shorten the bibliography
+\bibliographystyle{aaai}
 \bibliography{references}
 
+\appendix
+\onecolumn % the appendix is single column, so every heading stays above its own figures
+\input{sections/apendix}
 \end{document}

@@ -1,12 +1,103 @@
-\section{Environment}
-\TODO{figure: from OpenStreetMap data to the graph to the observation at one node (the one in the project plan)}
-We use the OpenStreetMap road network of Copenhagen, 900\,m around the centre.
+\section{Environments}
+We go from their room to Copenhagen in steps: the room, a grid of streets, the same grid with our observation, and then the real street graph.
+Figure~\ref{fig:overview} gives the overview.
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, text width=2.45cm, minimum height=2.3cm, inner sep=3pt},
+  head/.style={font=\scriptsize\bfseries, align=center},
+  arr/.style={-latex, thick},
+  strip/.style={draw, dashed, rounded corners=2pt, align=center, font=\scriptsize, text width=16.6cm, inner sep=5pt}]
+\node[box] (a) at (0,0)    {\textbf{1 Their room}\\ 18$\times$18 room, 208 squares\\ pixel view 7$\times$7$\times$3\\ their cell, 500 units};
+\node[box] (b) at (2.95,0) {\textbf{2 Our LSTM}\\ same room and walks\\ standard LSTM, 256 units\\ everything else theirs};
+\node[box] (c) at (5.9,0)  {\textbf{3 Street grid}\\ walls between streets,\\ 112 squares\\ same pixel view and actions};
+\node[box] (d) at (8.85,0) {\textbf{4 Our observation}\\ 35 binary values\\ moves through any exit\\ errors in metres};
+\node[box] (e) at (11.8,0) {\textbf{5 Copenhagen}\\ cut-out: 258 nodes\\ whole city: 2012 nodes\\ 90 values per node};
+\node[box] (f) at (14.75,0){\textbf{6 RL agent}\\ reach a landmark\\ DRQN, reward $-1$ per step,\\ with or without\\ prediction loss};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\x.east) -- (\y.west);
+\node[head] at (1.475,1.7) {Q1: replication};
+\node[head] at (7.375,1.7) {Q2: streets and our observation};
+\node[head] at (11.8,1.7)  {Q3: real city};
+\node[head] at (14.75,1.7) {Q4: RL};
+\draw[thin] (-1.2,1.45) -- (4.15,1.45);
+\draw[thin] (4.7,1.45) -- (10.05,1.45);
+\draw[thin] (10.6,1.45) -- (13.0,1.45);
+\draw[thin] (13.55,1.45) -- (15.95,1.45);
+\node[strip, anchor=north] at (7.375,-1.5) {Steps 1--5 (prediction): random walks of 600 steps, one sequence per update, RMSProp; the network predicts the next observation (masked: it sees every sixth view; or next-step).
+Measures: sRSA, their decoder, ridge regression at left-out 100\,m blocks; baselines: raw observation, untrained network, constant guess.
+Step 6: agent trained with a Q-loss on its own episodes; hidden states then measured in the same way.};
+\end{tikzpicture}
+\caption{Overview of the steps: from their room to Copenhagen, and the RL agent. Each step changes one thing, except step 4 where the observation and the way of moving change together.}
+\label{fig:overview}
+\end{figure*}
+
+\subsection{Their room}
+An 18$\times$18 L-shaped MiniGrid room with coloured shapes on the floor.
+The agent walks at random (forward 0.6, left 0.15, right 0.15, stop 0.1) and sees a 7$\times$7$\times$3 view in front of it.
+
+\subsection{Street grid}
+We turn their room into a grid of streets and blocks (Figure~\ref{fig:streetlayout}).
+The streets are one square wide at $x$ and $y = 1, 6, 11, 16$ and the nine 4$\times$4 blocks between them are walls, which leaves 112 free squares (the room has 208).
+The coloured floor shapes are in the same places and are only visible where they fall on a street, the agent still sees through walls as in their room, and the actions and their probabilities are the same.
+
+It is also harder than the room: the agent moves in 28\% of the steps (43\% in the room), a single view identifies the place less often, and a 600-step sequence covers 47\% of the squares (61\%).
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figs/streets_layout.png}
+  \caption{Their room and our street grid (the agent is the red triangle). The titles use our old stage names.}
+  \label{fig:streetlayout}
+\end{figure}
+
+\subsection{Street grid with our observation}
+On the same street grid we replace the pixel view by 35 numbers that all are 0 or 1, the kind of input of our Copenhagen environment:
+the heading (4 directions), 12 flags for which exit sectors have a street, the distance to the nearest junction (near or far, cut at the median),
+and for each of the three coloured shapes whether it is within 6 squares, its bearing relative to the heading (4 directions) and whether it is near or far.
+We leave out what a grid has nothing for (road type, bridge, traffic light, lanes, building density, green, water) and the goal.
+The agent now moves from square to square through any exit, and turning back is 10 times less likely, as in the city; the action input is the chosen exit and the heading.
+This means that two things change at once, the observation and the way of moving.
+Positions are in metres, 36\,m per square, so the 100\,m blocks of the left-out test are about 3$\times$3 squares.
+The observation is more informative than the pixel view: a landmark is in sight in 85\% of the states, and 45\% of the states have an observation that fits one square only.
+
+\subsection{Copenhagen}
+We use the OpenStreetMap road network of Copenhagen, 900\,m around the centre (55.6786$^\circ$N, 12.5736$^\circ$E, Indre By, between R\aa dhuspladsen and Str\o get).
+The data is the BBBike extract of Copenhagen (\texttt{Copenhagen.osm.pbf}, downloaded on 4 November 2026, checked against a checksum); the graph we built from it is also stored in the repository.
 The graph has intersections and street nodes about 36\,m apart, 2012 nodes in all, and each node has features of its surroundings.
-\paragraph{Observation.}
-Heading, which of 12 sectors have a road leaving the node, street features (road type, lanes, bridge, distance to the junction),
-surroundings (building density, green, water, traffic light), and landmarks in line of sight (blocked by building footprints).
+The observation of our city environment is the heading, which of 12 sectors have a road leaving the node,
+street features (road type, lanes, bridge, distance to the junction), surroundings (building density, green, water, traffic light)
+and landmarks in line of sight (blocked by building footprints).
 The agent never sees its coordinates.
-\TODO{the exact observation we finally use, including the coarser version for the prediction task}
+For the prediction task we make the observation coarser in the same way as on the grid, which gives 90 values and no goal:
+the heading as one of 4 directions (4 values), the 12 exit flags, three street values (road type, bridge, traffic light),
+five values that are 0 or 1 (lanes, distance to the junction and building density cut at the median over all states, green and water as none or some),
+and for each of the 11 landmarks 6 values (visible, bearing as one of 4 directions, near or far).
+The cuts are taken from the whole city and also used for the cut-out.
+We use two worlds: a cut-out of the real street graph, the largest connected piece within 400\,m of the centre
+(258 nodes, 80 junctions, 592 states, where a state is a node and the neighbour the agent came from),
+and the whole city (2012 nodes, 4800 states).
+In the cut-out the observation fits one node only in 70\% of the states, in the whole city in 47\%.
+
+\paragraph{Trajectories.}
+A walk is a random walk on the graph of states. It starts at a state drawn uniformly at random.
+At every step one of the exits with a road is drawn with equal probability, except the exit that leads back to the previous node, which has 0.1 times the weight.
+The network gets the observation of each state (90 values) and the action, a one-hot of the chosen exit sector (12 values) and a one-hot of the heading (4 values).
+Every training update uses a new walk of 600 steps, 40{,}000 sequences on the cut-out and 100{,}000 on the whole city.
+The walks come from a generator seeded with the run seed (seeds 1, 2 and 3).
+For evaluation every network gets the same two walks (seed 1000): 15{,}000 steps to fit the read-out and 5{,}000 to test it.
+
 \paragraph{Task for RL.}
-Reach a given node from a random start, with reward $-1$ per step and $0$ at the goal.
-\TODO{curriculum, goal handling}
+Reach a given landmark from a random start, with reward $-1$ per step and $0$ at the goal. At each step the agent receives a partial observation described in Table~\ref{tab:observation} (Appendix~\ref{apen:observation}). It never observes its position or the direction to the goal as mentioned earlier.
+
+\paragraph{Curriculum.}
+When using curriculum learning, the start node is drawn among the nodes whose shortest path to the goal has between $h_{\min}$ and $h_{\max}$ hops.
+Training begins with a narrow window of short routes, and the window is widened stage by stage
+(stages: [$(1, 3)$, $(1, 6)$, $(1, 10)$, $(1, 16)$, $(1, 25)$, $(1, 40)$, $(1, None), (4, None)$]).
+The agent advances to the next stage when its success rate over the last 50 episodes
+of the current stage reaches 0.8.
+Without the curriculum, the start is drawn at any distance of at least 8 hops from the goal.
+
+\paragraph{Goal handling.}
+With hindsight experience replay, $k$ additional goals (\texttt{her\_k}) are generated for each stored episode,
+chosen among the landmarks the agent actually visited during that episode.
+Each additional goal gives a copy of the episode in which the goal one-hot of the observations
+and the rewards are recomputed for that landmark, and the episode is truncated at its first visit.
+

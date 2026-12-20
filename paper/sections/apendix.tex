@@ -1,0 +1,123 @@
+\section{Reward function} \label{apen:reward}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{figs/episode_rewards_noaux.png}
+    \caption{Reward per episode for the nornd\_curr\_nohe model}
+    \label{fig:rewardnoaux}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{figs/episode_rewards_withaux.png}
+    \caption{Reward per episode for the aux05\_04rnd600k\_curr\_he model}
+    \label{fig:rewardaux}
+\end{figure}
+
+\section{RL agents success rate} \label{apen:succes}
+Each model name encodes the modifications used during training:
+\begin{itemize}
+    \item \textit{aux0\textbf{x}}: an auxiliary next-observation loss is used, weighted by a coefficient of 0.\textbf{x}.
+    \item \textit{0\textbf{x}rnd}: an intrinsic reward based on Random Network Distillation (RND) is used, weighted by a coefficient of 0.\textbf{x}.
+    \item \textit{curr}: curriculum learning is used.
+    \item \textit{he}: Hindsight Experience Replay (HER) is used.
+\end{itemize}
+The prefix \textit{no} indicates that the corresponding component is not used (e.g., \textit{nornd}, \textit{nohe}). A numeric suffix (e.g., \textit{600k}) indicates that the model was trained for a larger number of steps than the default.
+
+Success result can be seen in Table~\ref{tab:tsuccess}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & Near & Mid-near & Mid & Mid-far & Far & Mean \\
+\midrule
+nornd\_curr\_nohe & 95\% & 90\% & 83\% & 67\% & \textbf{85\%} & \textbf{84.0\%} \\
+aux05\_04rnd600k\_curr\_he & 91\% & 85\% & \textbf{84\%} & 80\% & 77\% & 83.4\% \\
+rnd04\_600000\_curr\_he & \textbf{97\%} & \textbf{93\%} & 71\% & \textbf{83\%} & 69\% & 82.6\% \\
+aux05\_nornd\_curr\_he & 93\% & \textbf{93\%} & 80\% & 80\% & 66\% & 82.4\% \\
+aux05\_nornd\_nocurr\_he & 91\% & 84\% & 82\% & 79\% & 76\% & 82.4\% \\
+0.4rnd\_600k\_nocurr\_he & 88\% & 87\% & 73\% & \textbf{83\%} & 71\% & 80.4\% \\
+nornd\_curr\_he & 90\% & 85\% & 83\% & 73\% & 70\% & 80.2\% \\
+nornd\_nocurr\_he & 83\% & 81\% & 74\% & 72\% & 73\% & 76.6\% \\
+aux05\_nornd\_nocurr\_nohe & 27\% & 17\% & 3\% & 2\% & 0\% & 9.8\% \\
+0.4rnd\_600k\_1000epis\_nocurr\_he & 25\% & 7\% & 2\% & 0\% & 0\% & 6.8\% \\
+aux05\_04rnd600k\_nocurr\_nohe & 9\% & 2\% & 3\% & 1\% & 4\% & 3.8\% \\
+rnd01\_nocurr\_nohe & 11\% & 1\% & 0\% & 0\% & 0\% & 2.4\% \\
+aux05\_04rnd600k\_nocurr\_he & 11\% & 1\% & 0\% & 0\% & 0\% & 2.4\% \\
+rnd04\_nocurr\_nohe & 2\% & 0\% & 0\% & 0\% & 0\% & 0.4\% \\
+rnd04\_600000\_curr\_nohe & 1\% & 0\% & 0\% & 0\% & 0\% & 0.2\% \\
+0.4rnd\_1M\_1000epis\_nocurr\_he & 0\% & 0\% & 0\% & 0\% & 0\% & 0.0\% \\
+aux05\_04rnd600k\_curr\_nohe & 0\% & 0\% & 0\% & 0\% & 0\% & 0.0\% \\
+untrained (mean of 5 seeds) & 0\% & 0\% & 0\% & 0\% & 0\% & 0.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Success rate of each trained model by goal difficulty (100 start positions per difficulty, 400-step limit). Rows are sorted by mean success; the best value in each column is in bold. The untrained row is the mean of five random-weight networks.}
+\label{tab:tsuccess}
+\end{table}
+
+\clearpage
+\section{Isomap for all the models trained using RL} \label{apen:isomapA}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figs/isomap_ALL.png}
+    \caption{Isomap of the hidden states of all RL agents, coloured by true position and rigidly aligned to the city map.}
+    \label{fig:isomapall}
+\end{figure}
+
+\clearpage
+\section{Isomaps of the predictive networks} \label{apen:isomaps}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figs/isomap_room_full.png}
+  \caption{Isomap of the hidden states in the room: the colour key, an untrained network, their masked network, their next-step network and our LSTM (masked), seed 1.
+  Each embedding is only defined up to rotation and mirroring.}
+  \label{fig:isomaproom}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figs/isomap_streets.png}
+  \caption{Isomap of the hidden states in the street world: the colour key, an untrained network, the masked network and the next-step network, seed 1.}
+  \label{fig:isomapstreets}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figs/isomap_3b.png}
+  \caption{Isomap of the hidden states in the street grid with our observation (seed 1, one walk for all panels). Here every embedding is rotated and mirrored to fit the real map,
+  which was not done for the earlier figures. The numbers under the titles are from the training logs.}
+  \label{fig:isomapobs}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figs/isomap_3c.png}
+  \caption{Isomap of the hidden states on the cut-out of Copenhagen (258 nodes, seed 1, one walk for all panels, rigidly fitted to the map).
+  The title of the map panel in the picture says 198 nodes; the cut-out has 258. The numbers under the titles are from the training logs.}
+  \label{fig:isomapcut}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figs/isomap_3d.png}
+  \caption{Isomap of the hidden states on the whole city (2012 nodes, seed 1, one walk for all panels, rigidly fitted to the map).}
+  \label{fig:isomapcity}
+\end{figure}
+
+\section{Observation of the RL environment} \label{apen:observation}
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}l l r X@{}}
+\toprule
+Block & Indices & Size & Content \\
+\midrule
+\texttt{heading} & 0--1 & 2 & sine and cosine of the compass heading (direction of the last move) \\
+\texttt{exits} & 2--13 & 12 & one flag per egocentric sector: 1 if a road leaves in that direction (sector 0 = straight ahead, clockwise) \\
+\texttt{street} & 14--18 & 5 & road type, lanes, number of exits, bridge, distance to junction \\
+\texttt{surroundings} & 19--22 & 4 & building density, green, water, traffic light \\
+\texttt{landmarks} & 23--66 & 44 & for each of the 11 landmarks: visible, sine and cosine of the bearing relative to the heading, distance / maximum range (all 0 when not visible) \\
+\texttt{goal} & 67--77 & 11 & one-hot encoding of the target landmark \\
+\bottomrule
+\end{tabularx}
+\caption{Observation vector of the environment (78 values).}
+\label{tab:observation}
+\end{table}
