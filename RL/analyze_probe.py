@@ -1,3 +1,20 @@
+"""Analysis of the parquet files written by probe_data.py: does the LSTM output hold a map?
+
+    python analyze_probe.py "data/probe/*.parquet"
+    python analyze_probe.py "data/probe/*.parquet" --isomap figures/isomap.png --summary data/probe/summary.csv
+
+For every file (one trained model):
+  * ridge regression from the features to the position (x, y) in metres, with 100 m blocks of the city left out of
+    the fit ("unseen") and the rest ("seen"). Same method as city_train.py / unseen.py.
+  * the same regression to the PREVIOUS position (does the state remember where the agent came from?).
+  * sRSA: Spearman correlation between the cosine distance of two states and the distance between their positions.
+  * controls: constant guess (ignores the features) and the LSTM input (no memory), if the file has `in*` columns.
+  * error of the LSTM output by difficulty and by step number inside the episode (a map that is built from
+    memory should get better as the episode goes on).
+Fit and test rows are split by episode (= start position, shared by all difficulties), so the two sets never
+contain the same walk.
+"""
+
 import argparse
 import glob
 import os
@@ -7,11 +24,6 @@ import numpy as np
 import pandas as pd
 import torch
 from scipy.stats import spearmanr
-
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from sklearn.manifold import Isomap
 
 FOLDS, BLOCK_M, PAIRS = 5, 100.0, 200_000
 LAMBDAS = np.logspace(-5, 2, 15)
@@ -145,13 +157,33 @@ def fit_to_map(points, xy):
     return a @ (u @ vt) * (s.sum() / (a ** 2).sum())
 
 
-def plot_isomap(paths, out_png, points=3000, summary=None):
+FEATURE_LABELS = {"out": ("LSTM output", "LSTM output (h)"), "in": ("input (fc1)", "LSTM input (fc1)"),
+                  "c": ("cell c", "cell state c")}
+
+
+def average_by_origin(df, prefix, min_step):
+    """One point per (start node, node): mean of the features over every visit of that node in the episodes that
+    started at that origin (all difficulties and revisits). Nothing is sampled."""
+    cols = columns(df, prefix)
+    d = df[df["step"] >= min_step]                       # the first steps are made with an almost empty memory
+    g = d.groupby(["node"], sort=False)
+    h = g[cols].mean().to_numpy(np.float32)
+    xy = g[["x", "y"]].first().to_numpy(float)
+    return h, xy, int(g.size().sum())
+
+
+def plot_isomap(paths, out_png, summary=None, features=("out",), min_step=20, max_points=0):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.manifold import Isomap
 
     first = pd.read_parquet(paths[0], columns=["node", "x", "y"])
     nodes = first.drop_duplicates("node")[["x", "y"]].to_numpy(float)
     low, high = nodes.min(0), nodes.max(0)
 
-    n_panels = len(paths) + 1
+    panels = [(path, feat) for path in paths for feat in features]
+    n_panels = len(panels) + 1
     ncols = min(4, n_panels)
     nrows = int(np.ceil(n_panels / ncols))
     fig, axes = plt.subplots(nrows, ncols, figsize=(4.2 * ncols, 4.4 * nrows))
@@ -159,40 +191,49 @@ def plot_isomap(paths, out_png, points=3000, summary=None):
     axes[0].scatter(*nodes.T, c=colours(nodes, low, high), s=6)
     axes[0].set_title("Visited places (colour key)")
 
-    rng = np.random.default_rng(0)
-    for ax, path in zip(axes[1:], paths):
+    for ax, (path, feat) in zip(axes[1:], panels):
         name = os.path.splitext(os.path.basename(path))[0]
         df = pd.read_parquet(path)
-        eligible = np.flatnonzero(df["step"].to_numpy() >= 20)     # skip the first steps (empty memory)
-        keep = np.sort(rng.choice(eligible, min(points, len(eligible)), replace=False))
-        h = df[columns(df, "out")].to_numpy(np.float32)[keep]
-        xyk = df[["x", "y"]].to_numpy(float)[keep]
-        title = name
+        if not columns(df, feat):
+            ax.text(0.5, 0.5, f"no '{feat}*' columns\nin this file", ha="center", va="center", transform=ax.transAxes)
+            print(f"[isomap] {name}: no {feat}* columns")
+            continue
+        h, xyk, n_visits = average_by_origin(df, feat, min_step)     # all averaged points, no sampling
+        label_summary, label_title = FEATURE_LABELS[feat]
+        title = name if len(features) == 1 else f"{name}\n[{label_title}]"
         if summary is not None:
-            row = summary[(summary["model"] == name) & (summary["features"] == "LSTM output")]
+            row = summary[(summary["model"] == name) & (summary["features"] == label_summary)]
             if len(row):
                 title += f"\nunseen {row['unseen_m'].iloc[0]:.0f} m, sRSA {row['sRSA'].iloc[0]:.2f}"
         ax.set_title(title, fontsize=9)
 
-        ok = np.linalg.norm(h, axis=1) > 1e-6        # cosine distance is undefined for a zero vector
+        # cleaning: zero-norm rows (cosine is undefined), duplicates, constant output
+        ok = np.linalg.norm(h, axis=1) > 1e-6
         h, xyk = h[ok], xyk[ok]
-        if len(h) < 300 or h.std(0).max() < 1e-4:     # constant output: nothing to embed
+        if len(h) < 300 or h.std(0).max() < 1e-4:
             ax.text(0.5, 0.5, "constant output\n(no information)", ha="center", va="center",
                     transform=ax.transAxes)
-            print(f"[isomap] {name}: output is (almost) constant, panel skipped")
+            print(f"[isomap] {name} [{feat}]: output is (almost) constant, panel skipped")
             continue
         try:
-            # dense solver: ARPACK fails ("starting vector is zero") when many states are identical
             h, first_idx = np.unique(h.round(5), axis=0, return_index=True)
             xyk = xyk[first_idx]
             if len(h) < 300:
                 raise ValueError(f"only {len(h)} distinct states")
-            emb = Isomap(n_neighbors=min(150, len(h) - 1), n_components=2, metric="cosine",
+            if max_points and len(h) > max_points:
+                keep = np.sort(np.random.default_rng(0).choice(len(h), max_points, replace=False))
+                h, xyk = h[keep], xyk[keep]
+            n = len(h)
+            print(f"[isomap] {name} [{feat}]: {n} averaged points (from {n_visits} visits)")
+            if n > 10000:
+                print(f"[isomap]   warning: Isomap needs several N x N matrices; {n} points is about "
+                      f"{3 * 8 * n * n / 1e9:.0f} GB of memory. Use --max-points if it runs out.")
+            emb = Isomap(n_neighbors=min(150, n - 1), n_components=2, metric="cosine",
                          eigen_solver="dense").fit_transform(h)
         except Exception as error:
             ax.text(0.5, 0.5, f"Isomap failed\n{type(error).__name__}", ha="center", va="center",
                     transform=ax.transAxes)
-            print(f"[isomap] {name}: {type(error).__name__}: {error}")
+            print(f"[isomap] {name} [{feat}]: {type(error).__name__}: {error}")
             continue
         placed = fit_to_map(emb, xyk)
         ax.scatter(*placed.T, c=colours(xyk, low, high), s=5, linewidths=0)
@@ -209,12 +250,17 @@ def plot_isomap(paths, out_png, points=3000, summary=None):
     print("saved", out_png)
 
 
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("files", nargs="+", help="parquet files, globs allowed")
     p.add_argument("--isomap", default=None, help="also write an Isomap figure (needs scikit-learn, matplotlib)")
     p.add_argument("--summary", default=None, help="write the table of all models to this CSV")
-    p.add_argument("--points", type=int, default=3000, help="points per Isomap panel")
+    p.add_argument("--features", nargs="+", default=["out"], choices=["out", "in", "c"],
+                   help="which columns to project: out (LSTM output h), in (LSTM input), c (cell state)")
+    p.add_argument("--min-step", type=int, default=20, help="ignore the first steps of each episode in the Isomap")
+    p.add_argument("--max-points", type=int, default=0,
+                   help="0 = project every averaged point; otherwise random subset after averaging (memory)")
     args = p.parse_args()
     paths = [x for arg in args.files for x in sorted(glob.glob(arg))]
     if not paths:
@@ -239,7 +285,7 @@ def main():
         print("saved", args.summary)
     if args.isomap:
         os.makedirs(os.path.dirname(args.isomap) or ".", exist_ok=True)
-        plot_isomap(paths, args.isomap, args.points, summary)
+        plot_isomap(paths, args.isomap, summary, tuple(args.features), args.min_step, args.max_points)
 
 
 if __name__ == "__main__":
