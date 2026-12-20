@@ -108,11 +108,11 @@ def save_figures(city, items, out_dir, draw_base):
     for ax, it in zip(axes, items):
         draw(ax, it)
         ax.set_title(it["title"], fontsize=8)
+        ax.legend(loc="lower right", fontsize=6, framealpha=0.9, borderpad=0.4, labelspacing=0.5,
+                  markerscale=0.4)   # per-panel legend
     for ax in axes[len(items):]:
         ax.axis("off")
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, [l.split(" (")[0] for l in labels], loc="lower center", ncol=5, fontsize=10)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout()
     fig.savefig(os.path.join(out_dir, "overview.png"), dpi=110)
     plt.close(fig)
 
