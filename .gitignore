@@ -9,6 +9,8 @@ __pycache__/
 
 # data caches and training artifacts
 data/*
+!data/probe*
+data/probe*/*.parquet
 !data/.gitkeep
 # built-city snapshot so the demo works offline
 !data/copenhagen_*_city.pkl
@@ -28,3 +30,4 @@ paper/*.blg
 paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz
+checkpoints/

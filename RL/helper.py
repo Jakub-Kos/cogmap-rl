@@ -103,7 +103,9 @@ def monitorize_learning(agent, all_rewards, timestep, timesteps, fig, ax, best_m
         print(f'Episode: {n_ep} (epoch {timestep}/{timesteps}). '
                 f'Success rate (last {min(window, len(successes))}): {success_rate:.2f}. '
                 f'Mean return (last 10): {np.mean(all_rewards[-10:]):.1f}. '
-                f'Goal hops: {agent.env.min_goal_hops}-{agent.env.max_goal_hops}')
+                f'Goal hops: {agent.env.min_goal_hops}-{agent.env.max_goal_hops}. '
+                f'Intrinsic reward: {agent.last_rnd_bonus}. '
+                f'Aux loss: {agent.last_aux_loss:.4f} (copy baseline: {agent.last_copy_err:.4f})')
 
     # Solved only when the success rate is high AND the curriculum is at full difficulty
     full_difficulty = agent.env.max_goal_hops is None
