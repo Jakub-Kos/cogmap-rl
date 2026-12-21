@@ -45,27 +45,140 @@ docs/                  course instructions, project plan, reading notes
 ## Reproducing the experiments (steps 1 to 5)
 
 Every step has a git tag with the code as it was for that step: `git checkout step-1` ... `step-5`.
-Training is on CPU; the runs took from about 7 to 74 hours (six at the same time on a 12-core PC), see the report.
+Training is on CPU (Linux, Python 3.12). The runs took from about 7 to 74 hours each, six at a time on a 12-core PC
+(see the report). The loops below use seeds 1, 2 and 3.
+
+### 0. Set up
 
 ```bash
 git clone --recurse-submodules https://github.com/Jakub-Kos/cogmap-rl && cd cogmap-rl
-bash replication/setup.sh              # Linux, Python 3.12; installs CPU torch and their package prnn (versions in replication/requirements.lock.txt)
+bash replication/setup.sh        # creates .venv with CPU torch and their package prnn (versions in replication/requirements.lock.txt)
+cd replication                   # all commands below run from this folder, unless they say otherwise
+```
+
+Outputs go to `replication/runs/` (not committed): networks in `runs/nets/` or `runs/city/`, logs in `runs/logs/`.
+The trainings are long: run them with `nohup ... &` or in `tmux` and follow a log with `tail -n 3 runs/logs/<name>.log`.
+
+### 1. Their room, and our LSTM (steps 1 and 2)
+
+Their code, unchanged, with their settings (`run.sh` arguments: type, seed, epochs, sequences per epoch, threads).
+20 epochs x 4000 sequences = 80,000 sequences.
+
+```bash
+for s in 1 2 3; do
+  ./run.sh Masked   $s 20 4000 2     # their masked prediction (step 1)
+  ./run.sh NextStep $s 20 4000 2     # their next-step prediction (step 1)
+  ./run.sh LSTM     $s 20 4000 2     # masked prediction with our 256-unit LSTM cell (step 2)
+done
+```
+
+Run them in parallel (one terminal or `nohup` each) if the PC has the cores. Output: `runs/nets/<Type>-s<seed>-20x4000/*.pkl`
+and `runs/logs/<Type>-s<seed>-20x4000.log`.
+
+Measures (from the repository root; quote the `*`):
+
+```bash
+cd ..
+.venv/bin/python replication/report.py replication/runs/nets/*/*.pkl                         # the numbers saved in training
+.venv/bin/python replication/controls.py "replication/runs/nets/*x*/*.pkl" --seed 1         # raw view, their decoder, sRSA
+.venv/bin/python replication/unseen.py "replication/runs/nets/*x*/*.pkl" --seeds 1 2 3       # decoding at left-out places
+.venv/bin/python -W ignore replication/isomap.py isomap_room.png "Untrained=untrained" \
+    "Masked=replication/runs/nets/Masked-s1-20x4000/Masked--s1.pkl" \
+    "Next-step=replication/runs/nets/NextStep-s1-20x4000/NextStep--s1.pkl" \
+    "LSTM masked=replication/runs/nets/LSTM-s1-20x4000/Masked-lstm256-s1.pkl"
 cd replication
 ```
 
-| Step | What | Run (see the header of each script for the arguments) |
-|---|---|---|
-| 1, 2 | their room, their cell or our LSTM | `./run.sh <Masked\|NextStep\|LSTM> <seed> <epochs> <sequences per epoch> [threads]` (80 x 1000 = 80,000 sequences) |
-| 3 | street grid | `./run_streets.sh <Masked\|NextStep> <seed> <epochs> <sequences per epoch>` |
-| 4 | street grid, our observation | `./run_streets_coarse.sh <Masked\|NextStep> <seed> <sequences>` (40,000) |
-| 5 | Copenhagen cut-out or whole city | `python city_export.py <radius m> <out.npz>`, then `./run_city.sh <world.npz> <Masked\|NextStep> <seed> <sequences>` (40,000 cut-out, 100,000 whole city) |
-| 5 | larger network, longer sequences | `python city_train.py city_full.npz --variant Masked --seed 1 --hidden 512 --sequences 100000` and `--seqdur 1200` |
+### 2. Street grid (step 3)
 
-Measures and pictures: `unseen.py` (left-out places), `controls.py` (raw view, untrained, constant guess), `isomap.py`,
-`city_isomap.py`, `city_isomap_h512.py`, `city_decoded.py` (decoded positions at left-out places). Tests: `test_lstm.py`,
-`test_streets.py`, `test_streets_export.py`, and `pytest` in the repository root for the environment.
+The same, in a room with walls between the streets (`streets.py`). 80,000 sequences.
 
-The settings (loss, trajectories, evaluation walks, seeds) are written out in the Method and Environments sections of the report.
+```bash
+for s in 1 2 3; do
+  ./run_streets.sh Masked   $s 20 4000 2
+  ./run_streets.sh NextStep $s 20 4000 2
+done
+```
+
+Output: `runs/nets/Streets-<Type>-s<seed>-20x4000/`. Measure with the same scripts as in step 1, adding
+`--env LRoom-Streets-18x18-v0` and the glob `"replication/runs/nets/Streets-*x*/*.pkl"` (also for `isomap.py`, whose
+`label=path` arguments are then the `Streets-...` files; list them with `ls replication/runs/nets/Streets-*/`).
+
+### 3. Street grid with our observation (step 4)
+
+Our 35-value observation (`streets_export.py`) on the same street grid, trained with `city_train.py` (their network
+code, our LSTM), 40,000 sequences. The first call writes the world file `runs/city/streets_coarse.npz`.
+
+```bash
+for s in 1 2 3; do
+  ./run_streets_coarse.sh Masked   $s 40000 2
+  ./run_streets_coarse.sh NextStep $s 40000 2
+done
+../.venv/bin/python -W ignore streets_coarse_isomap.py isomap_3b.png 1      # picture for seed 1
+```
+
+Output: `runs/city/Coarse-<Variant>-s<seed>/weights.pt` and `runs/logs/Coarse-<Variant>-s<seed>.log`.
+
+### 4. Copenhagen (step 5)
+
+First export the world from the committed city graph (`data/copenhagen_900_L12_city.pkl`): the 400 m cut-out (258 nodes)
+and the whole city (2012 nodes). Then train on each. 40,000 sequences for the cut-out, 100,000 for the whole city.
+
+```bash
+../.venv/bin/python city_export.py 400 cutout_r400.npz       # cut-out, radius 400 m around the centre
+../.venv/bin/python city_export.py 100000 city_full.npz      # whole city
+for s in 1 2 3; do
+  ./run_city.sh cutout_r400.npz Masked   $s 40000 2
+  ./run_city.sh cutout_r400.npz NextStep $s 40000 2
+  ./run_city.sh city_full.npz   Masked   $s 100000 2
+  ./run_city.sh city_full.npz   NextStep $s 100000 2
+done
+```
+
+Output: `runs/city/City-<world>-<Variant>-s<seed>/weights.pt` and `runs/logs/City-<world>-<Variant>-s<seed>.log`.
+Each log has a row every 2000 sequences: `sRSA`, `sRSA hop`, error at left-out places (`unseen m`), error at places in
+the fit (`seen m`), the loss and the minutes. The raw observation and the untrained network (`sequences 0`) are printed
+first, as the controls. To read the final numbers:
+
+```bash
+grep -H "sequences 40000 "  runs/logs/City-cutout_r400-*.log
+grep -H "sequences 100000 " runs/logs/City-city_full-*.log
+```
+
+Larger network (512 units) and longer sequences (1200 steps), whole city, masked, 3 seeds each (6 runs, started together):
+
+```bash
+mkdir -p runs/city runs/logs
+for s in 1 2 3; do
+  for cfg in "1200 256" "600 512"; do
+    set -- $cfg                                   # sequence length, hidden units
+    name=City-city_full-Masked-seq$1-h$2-s$s
+    OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 MPLBACKEND=Agg PYTHONUNBUFFERED=1 \
+    nohup ../.venv/bin/python -W ignore city_train.py city_full.npz --variant Masked --seed $s \
+      --seqdur $1 --hidden $2 --sequences 100000 --every 2000 --threads 2 \
+      --out runs/city/$name > runs/logs/$name.log 2>&1 &
+  done
+done
+```
+
+Pictures (they read the runs and logs above; the numbers under the titles are copied from the logs):
+
+```bash
+../.venv/bin/python -W ignore city_isomap.py isomap_3c.png 1 cutout_r400.npz    # cut-out, seed 1
+../.venv/bin/python -W ignore city_isomap.py isomap_3d.png 1 city_full.npz      # whole city, seed 1
+../.venv/bin/python -W ignore city_isomap_h512.py isomap_h512.png               # 512 units against the best 256-unit run
+../.venv/bin/python -W ignore city_decoded.py decoded_h512.png                  # where the decoder puts left-out places
+```
+
+Tests, to run before the long trainings:
+
+```bash
+../.venv/bin/python -m pytest test_lstm.py test_streets.py test_streets_export.py -q    # in replication/
+cd .. && .venv/bin/python -m pytest -q                                                   # the environment, in the repository root
+```
+
+The settings (loss, trajectories, evaluation walks, seeds) are written out in the Method and Environments sections
+of the report.
 
 ## RL agents (step 6)
 
