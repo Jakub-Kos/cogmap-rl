@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-git submodule update --init third_party/pRNN     # their code, pinned in this repository
+[ -f third_party/pRNN/setup.py ] || git submodule update --init third_party/pRNN   # their code, pinned in this repository (already in the zip)
 
 python3.12 -m venv .venv
 py=.venv/bin/python
