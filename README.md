@@ -200,7 +200,7 @@ python RL/probe_data.py --exps aux05_04rnd600k_curr_he nornd_curr_he --step 6000
 python RL/probe_data.py --exps nornd_curr_he --n 100 --epsilon 0.05 --save-c --save-input --out data/probe
 ```
  
-- `--save-c` also stores the cell state `c*`; `--save-input` the LSTM input `in*` (fc1 output).
+- `--save-c` also stores the hidden state `c*` (it was saved as c* instead of h*); `--save-input` the LSTM input `in*` (fc1 output).
 - `--n` is the number of start positions (each is played with the 5 difficulties). `--epsilon`, `--seed` (default
   5000) and `--radius` must be the same for all models that are going to be compared.
 - Existing files are skipped, so a run can be repeated safely. Use `--fmt csv` if `pyarrow` is not installed.
@@ -231,7 +231,7 @@ python RL/analyze_probe.py "data/probe/*.parquet" --isomap figures/isomap.png --
 python RL/analyze_probe.py data/probe/nornd_curr_he.parquet --isomap figures/isomap_c.png --features c
 ```
  
-- `--features out in c` chooses what the Isomap shows (LSTM output, LSTM input, cell state); `in` and `c` need
+- `--features out in c` chooses what the Isomap shows (LSTM output, LSTM input, hidden state); `in` and `c` need
   the files to have been saved with `--save-input` / `--save-c`.
 - The Isomap uses one averaged point per (start node, node), ignoring the first `--min-step` steps (default 20).
   If it runs out of memory, add `--max-points 8000` (random subset after averaging).
