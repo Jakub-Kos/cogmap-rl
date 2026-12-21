@@ -159,6 +159,120 @@ env = CityNavEnv()                      # Copenhagen, 900 m radius
 obs, info = env.reset(seed=0)
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
+## Running the RL code (step 6)
+ 
+All commands are run from the repository root (the folder with `checkpoints/`, `data/` and `figures/`), with the
+virtual environment from the quick start active. The scripts need `pandas`, `pyarrow` (parquet), `scikit-learn` and
+`matplotlib` on top of the quick start install. Everything an experiment writes is grouped under its name `<exp>`
+(for example `aux05_04rnd600k_curr_he`):
+ 
+| What | Where |
+|---|---|
+| model weights | `checkpoints/<exp>/drqn_<step>.pt` (one file per saved version, old ones are never deleted) |
+| evaluation figures | `figures/<exp>/eval_<step>/` |
+| probe tables | `data/probe/<exp>.parquet` |
+| route figures | `figures/routes/<exp>/` |
+ 
+### 1. Train (`RL/dqn.py`)
+ 
+The variant is chosen in the `DRQN(...)` call at the bottom of the file (`curriculum`, `her_k`, `rnd_coef`, `aux_coef`,
+`seq_len`, `burn_in`, ...); the command line only says which experiment folder to use.
+ 
+```bash
+python RL/dqn.py --exp my_experiment                      # new run
+python RL/dqn.py --exp my_experiment --resume             # continue from the latest checkpoint
+python RL/dqn.py --exp my_experiment --step 600000        # continue from one specific version
+python RL/dqn.py --exp my_experiment --list               # list the saved versions and exit
+python RL/dqn.py --exp my_experiment --eval --step 600000 # evaluate a version and render the episodes
+```
+ 
+Other options: `--seed` (default 3), `--radius` (default 900 m), `--refresh` (rebuild the city graph).
+Without `--step`, `--eval` loads the latest version.
+ 
+### 2. Collect probe data (`RL/probe_data.py`)
+ 
+Runs every trained model on the same 100 start positions, each one with the 5 difficulties (`near`, `mid_near`, `mid`,
+`mid_far`, `far`), and saves the LSTM output `out*` with the true and the previous position at every step.
+ 
+```bash
+python RL/probe_data.py                                         # every folder in checkpoints/, latest version
+python RL/probe_data.py --exps aux05_04rnd600k_curr_he nornd_curr_he --step 600000
+python RL/probe_data.py --exps nornd_curr_he --n 100 --epsilon 0.05 --save-c --save-input --out data/probe
+```
+ 
+- `--save-c` also stores the cell state `c*`; `--save-input` the LSTM input `in*` (fc1 output).
+- `--n` is the number of start positions (each is played with the 5 difficulties). `--epsilon`, `--seed` (default
+  5000) and `--radius` must be the same for all models that are going to be compared.
+- Existing files are skipped, so a run can be repeated safely. Use `--fmt csv` if `pyarrow` is not installed.
+ 
+Control with an untrained network (random weights, one parquet per weight seed, no checkpoint needed):
+ 
+```bash
+python RL/probe_data.py --untrained --weight-seed 0 --out data/probe --save-c
+```
+ 
+```powershell
+0..4 | ForEach-Object { python RL/probe_data.py --untrained --weight-seed $_ --out data/probe --save-c }   # PowerShell
+```
+ 
+```bash
+for s in 0 1 2 3 4; do python RL/probe_data.py --untrained --weight-seed $s --out data/probe --save-c; done   # bash
+```
+ 
+### 3. Analyse the hidden states (`RL/analyze_probe.py`)
+ 
+Ridge probe from the LSTM output to position (with 100 m blocks left out), previous-position probe, sRSA, controls
+(constant guess, LSTM input, cell state) and, optionally, the Isomap figure.
+ 
+```bash
+python RL/analyze_probe.py "data/probe/*.parquet"                              # tables only
+python RL/analyze_probe.py "data/probe/*.parquet" --summary data/probe/summary.csv
+python RL/analyze_probe.py "data/probe/*.parquet" --isomap figures/isomap.png --summary data/probe/summary.csv
+python RL/analyze_probe.py data/probe/nornd_curr_he.parquet --isomap figures/isomap_c.png --features c
+```
+ 
+- `--features out in c` chooses what the Isomap shows (LSTM output, LSTM input, cell state); `in` and `c` need
+  the files to have been saved with `--save-input` / `--save-c`.
+- The Isomap uses one averaged point per (start node, node), ignoring the first `--min-step` steps (default 20).
+  If it runs out of memory, add `--max-points 8000` (random subset after averaging).
+ 
+### 4. Success rates (`RL/success_rates.py`)
+ 
+Success rate and mean number of steps per model and difficulty, read from the probe parquet files.
+ 
+```bash
+python RL/success_rates.py "data/probe/*.parquet"
+python RL/success_rates.py "data/probe/*.parquet" --csv data/probe/success.csv
+```
+ 
+The rate depends on the `--epsilon` used in `probe_data.py`: compare only models collected with the same one.
+ 
+### 5. Route plots (`RL/route_plots.py`)
+ 
+Takes the longest routes of the city, runs the agent from scratch until it reaches the goal, runs it again with the
+final hidden state of the first run as initial memory, and plots the shortest path, the first run and the second run.
+It also compares the second run against a control with an empty memory.
+ 
+```bash
+python RL/route_plots.py --exp aux05_04rnd600k_curr_he --step 600000
+python RL/route_plots.py --exp aux05_04rnd600k_curr_he --routes 10 --min-hops 20 --epsilon 0.05 --repeats 5 --out figures/routes
+```
+ 
+Writes `route_XX.png`, `overview.png` and `routes.csv` (`first_steps`, `own_steps`, `fresh_steps`, `gain_vs_fresh`, ...)
+into `figures/routes/<exp>/`. `--max-steps` (default 600) is the step limit of every episode; `--step` is the checkpoint
+version.
+ 
+### 6. Carry the memory to a second run (`RL/hidden_transfer.py`)
+ 
+Same idea as the route plots over many start/goal pairs, without figures: for each pair it compares a fresh memory
+(`fresh`), the final memory of the first run (`own`), only its `h` (`own_h`) and the memory of another route (`other`).
+ 
+```bash
+python RL/hidden_transfer.py --exp aux05_04rnd600k_curr_he --step 600000
+python RL/hidden_transfer.py --exp aux05_04rnd600k_curr_he --n 30 --repeats 3 --epsilon 0.05 --levels near mid far
+```
+ 
+Writes one row per run to `data/transfer/<exp>.csv` and prints the paired differences against `fresh`.
 
 > **Data source.** `python scripts/fetch_extract.py` downloads a 50 MB Copenhagen extract (BBBike, checksum
 > verified) into `data/extracts/`; it is read locally with pyosmium, so no server is needed. Without the
